@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { fetchHomeSection } from "@/lib/homeSections";
 import { Quote, BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -38,13 +39,9 @@ export default function QuotesSection() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data } = await supabase
-        .from("home_sections")
-        .select("*")
-        .eq("section_key", "islamic_quotes")
-        .maybeSingle();
-      if (data) setData(data);
-    };
+      const result = await fetchHomeSection(supabase, "islamic_quotes");
+      if (result) setData(result);
+    }
     fetchData();
   }, []);
 

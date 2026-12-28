@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { fetchHomeSection } from "@/lib/homeSections";
 import { Layers, ArrowRight } from "lucide-react";
 
 export default function DepartmentsSection() {
@@ -9,13 +10,9 @@ export default function DepartmentsSection() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data } = await supabase
-        .from("home_sections")
-        .select("*")
-        .eq("section_key", "departments")
-        .maybeSingle();
-      if (data) setData(data);
-    };
+      const result = await fetchHomeSection(supabase, "departments");
+      if (result) setData(result);
+    }
     fetchData();
   }, []);
 

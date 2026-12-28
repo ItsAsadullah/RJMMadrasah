@@ -42,10 +42,10 @@ export default function Home() {
       {/* ৩. মেইন কন্টেন্ট */}
       <div className="w-full bg-gray-50/50">
         
-        {/* ৪. পরিচালকের বাণী ও ইসলামিক বাণী (Grid Layout) */}
+        {/* ৪. চেয়ারম্যানের বাণী ও ইসলামিক বাণী (Grid Layout) */}
         <section className="py-16 container mx-auto px-4">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Left: Director Message (7 Columns) */}
+                {/* Left: Chairman / Director Message (7 Columns) */}
                 <div className="lg:col-span-7 h-full">
                     <DirectorMessage />
                 </div>

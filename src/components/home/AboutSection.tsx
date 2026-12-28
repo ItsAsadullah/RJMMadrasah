@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { fetchHomeSection } from "@/lib/homeSections";
 import Image from "next/image";
 import { Info } from "lucide-react";
 
@@ -10,13 +11,9 @@ export default function AboutSection() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data } = await supabase
-        .from("home_sections")
-        .select("*")
-        .eq("section_key", "about")
-        .maybeSingle();
-      if (data) setData(data);
-    };
+      const result = await fetchHomeSection(supabase, "about");
+      if (result) setData(result);
+    }
     fetchData();
   }, []);
 

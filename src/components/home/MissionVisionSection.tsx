@@ -3,19 +3,16 @@
 import { Target, Eye } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { fetchHomeSection } from "@/lib/homeSections";
 
 export default function MissionVisionSection() {
   const [data, setData] = useState<any>(null);
 
   useEffect(() => {
     async function fetchData() {
-      const { data } = await supabase
-        .from("home_sections")
-        .select("*")
-        .eq("section_key", "mission_vision")
-        .maybeSingle();
-      if (data) setData(data);
-    };
+      const result = await fetchHomeSection(supabase, "mission_vision");
+      if (result) setData(result);
+    }
     fetchData();
   }, []);
 

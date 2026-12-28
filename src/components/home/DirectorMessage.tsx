@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { fetchHomeSection } from "@/lib/homeSections";
 import Image from "next/image";
 import { Quote, User } from "lucide-react";
 
@@ -10,17 +11,20 @@ export default function DirectorMessage() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data } = await supabase
-        .from("home_sections")
-        .select("*")
-        .eq("section_key", "director")
-        .maybeSingle();
-      if (data) setData(data);
-    };
+      const result = await fetchHomeSection(supabase, "director");
+      if (result) setData(result);
+    }
     fetchData();
   }, []);
 
   if (!data || !data.is_active) return null;
+
+  const messageLabel =
+    data.subtitle?.includes("চেয়ারম্যান") || data.title?.includes("চেয়ারম্যান")
+      ? "চেয়ারম্যানের বার্তা"
+      : data.subtitle?.includes("পরিচালক") || data.title?.includes("পরিচালক")
+      ? "পরিচালকের বার্তা"
+      : "চেয়ারম্যানের বার্তা";
 
   return (
     <div className="bg-white rounded-[2rem] shadow-xl border border-green-50 overflow-hidden h-full flex flex-col relative group">
@@ -62,7 +66,7 @@ export default function DirectorMessage() {
         </div>
         
         <div className="mt-6 pt-6 border-t border-gray-100 flex items-center justify-between text-sm text-gray-400">
-            <span className="font-medium">পরিচালকের বার্তা</span>
+            <span className="font-medium">{messageLabel}</span>
             <Quote className="w-6 h-6 text-green-200" />
         </div>
       </div>
