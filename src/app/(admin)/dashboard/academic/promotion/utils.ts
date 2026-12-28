@@ -99,6 +99,22 @@ export function findMatchingNooraniTargetClass<
   );
 }
 
+/**
+ * Finds the matching same-name Hifz class in `targetClasses` for year-only rollover.
+ */
+export function findMatchingHifzTargetClass<
+  T extends { id: string; name: string; department?: string | null }
+>(targetClasses: T[], sourceClassName: string): T | null {
+  const normSource = normalizeAcademicText(sourceClassName);
+  return (
+    targetClasses.find(
+      (cls) =>
+        isHifzDepartment(cls.department) &&
+        normalizeAcademicText(cls.name) === normSource
+    ) || null
+  );
+}
+
 export type PromotionStudent = {
   id: string; // student uuid
   student_id: string; // text id

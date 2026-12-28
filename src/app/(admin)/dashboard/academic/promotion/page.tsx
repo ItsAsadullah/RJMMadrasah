@@ -21,6 +21,7 @@ import {
   type AutoPromotionResultItem,
 } from './actions';
 import {
+  findMatchingHifzTargetClass,
   findMatchingNooraniTargetClass,
   getNextNooraniClassName,
   isHifzDepartment,
@@ -37,8 +38,8 @@ import {
   History,
   Sparkles,
   CheckCircle2,
-  Ban,
   Users,
+  CalendarDays,
 } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -154,8 +155,13 @@ export default function PromotionPage() {
       return;
     }
     const source = classes.find((c) => c.id === fromClass);
-    if (!source || isHifzDepartment(source.department)) {
+    if (!source) {
       setToClass('');
+      return;
+    }
+    if (isHifzDepartment(source.department)) {
+      const matched = findMatchingHifzTargetClass(targetClasses, source.name);
+      setToClass(matched ? matched.id : '');
       return;
     }
     if (isNooraniDepartment(source.department)) {
@@ -238,11 +244,6 @@ export default function PromotionPage() {
   const handleLoadResults = async () => {
     if (!selectedBranch || !fromClass || !examId) {
       alert("অনুগ্রহ করে শাখা, বর্তমান শ্রেণি এবং পরীক্ষা নির্বাচন করুন।");
-      return;
-    }
-    const source = classes.find((c) => c.id === fromClass);
-    if (source && isHifzDepartment(source.department)) {
-      alert("হিফজ বিভাগের শিক্ষার্থীদের প্রমোশন করা হয় না।");
       return;
     }
 
@@ -381,11 +382,23 @@ export default function PromotionPage() {
   const nooraniRows = autoPreview.filter((r) => r.category === 'noorani');
   const hifzRows = autoPreview.filter((r) => r.category === 'hifz');
   const otherRows = autoPreview.filter((r) => r.category === 'other');
-  const allPromotableChecked =
-    nooraniRows.some((r) => r.canPromote) &&
-    nooraniRows
-      .filter((r) => r.canPromote)
-      .every((r) => selectedAutoClassIds.includes(r.fromClassId));
+  const allPromotableNoorani = nooraniRows.filter((r) => r.canPromote);
+  const allPromotableNooraniChecked =
+    allPromotableNoorani.length > 0 &&
+    allPromotableNoorani.every((r) => selectedAutoClassIds.includes(r.fromClassId));
+  const allPromotableHifz = hifzRows.filter((r) => r.canPromote);
+  const allPromotableHifzChecked =
+    allPromotableHifz.length > 0 &&
+    allPromotableHifz.every((r) => selectedAutoClassIds.includes(r.fromClassId));
+
+  const toggleGroupSelection = (rows: AutoPromotionPreviewRow[], selectAll: boolean) => {
+    const ids = rows.map((r) => r.fromClassId);
+    setSelectedAutoClassIds((prev) =>
+      selectAll
+        ? [...new Set([...prev, ...ids])]
+        : prev.filter((id) => !ids.includes(id))
+    );
+  };
 
   const selectedFromClassObj = classes.find((c) => c.id === fromClass);
   const selectedFromIsHifz = Boolean(
@@ -398,7 +411,7 @@ export default function PromotionPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Student Promotion System (শ্রেণি প্রমোশন)</h1>
           <p className="text-sm text-gray-500 mt-1">
-            নূরানী বিভাগের সম্পূর্ণ শ্রেণি একসাথে পরবর্তী ক্লাসে ({targetYear}) প্রমোশন করুন। হিফজ বিভাগের প্রমোশন স্বয়ংক্রিয়ভাবে বাদ থাকে।
+            নূরানী বিভাগের সম্পূর্ণ শ্রেণি পরবর্তী ক্লাসে ({targetYear}) প্রমোশন করুন। হিফজ বিভাগের শ্রেণি অপরিবর্তিত রেখে শুধুমাত্র শিক্ষাবর্ষ ({targetYear}) আপডেট হবে।
           </p>
         </div>
         <Link href="/dashboard/academic/promotion/history">
@@ -455,23 +468,23 @@ export default function PromotionPage() {
       </Card>
 
       <Tabs defaultValue="auto" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 max-w-[520px]">
+        <TabsList className="grid w-full grid-cols-2 max-w-[540px]">
           <TabsTrigger value="auto" className="gap-2">
-            <Sparkles className="w-4 h-4" /> অটো প্রমোশন (নূরানী বিভাগ)
+            <Sparkles className="w-4 h-4" /> অটো প্রমোশন (নূরানী ও হিফজ)
           </TabsTrigger>
           <TabsTrigger value="single" className="gap-2">
             <Users className="w-4 h-4" /> একক শ্রেণি প্রমোশন
           </TabsTrigger>
         </TabsList>
 
-        {/* ── TAB 1: Automatic Full Noorani Department Promotion ── */}
+        {/* ── TAB 1: Automatic Full Noorani + Hifz Year-Only Promotion ── */}
         <TabsContent value="auto" className="space-y-6 mt-6">
           <Card>
             <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <CardTitle>নূরানী বিভাগ স্বয়ংক্রিয় প্রমোশন ({academicYear} → {targetYear})</CardTitle>
+                <CardTitle>স্বয়ংক্রিয় প্রমোশন ও শিক্ষাবর্ষ আপডেট ({academicYear} → {targetYear})</CardTitle>
                 <CardDescription className="mt-1">
-                  শিশু → প্রথম শ্রেণি → দ্বিতীয় শ্রেণি → তৃতীয় শ্রেণি → চতুর্থ শ্রেণি → পঞ্চম শ্রেণি। {targetYear} সালের কোনো শ্রেণি আগে তৈরি না থাকলে স্বয়ংক্রিয়ভাবে তৈরি হবে।
+                  নূরানী বিভাগ: শিশু → প্রথম → দ্বিতীয় → তৃতীয় → চতুর্থ → পঞ্চম। হিফজ বিভাগ: শ্রেণি অপরিবর্তিত থাকবে, শুধুমাত্র শিক্ষাবর্ষ {targetYear} সালে আপডেট হবে।
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -522,7 +535,8 @@ export default function PromotionPage() {
                         {autoResults.map((res, idx) => (
                           <li key={idx}>
                             <strong>{res.fromClassName}</strong> → <strong>{res.toClassName} ({targetYear})</strong>: {res.promotedCount} জন
-                            {res.createdTargetClass && ' (নতুন শ্রেণি তৈরি হয়েছে)'}
+                            {res.yearOnly && ' (শুধুমাত্র শিক্ষাবর্ষ আপডেট হয়েছে, শ্রেণি অপরিবর্তিত)'}
+                            {res.createdTargetClass && ' [নতুন শ্রেণি তৈরি হয়েছে]'}
                             {res.warning && <span className="text-amber-700 ml-2">[{res.warning}]</span>}
                           </li>
                         ))}
@@ -533,20 +547,16 @@ export default function PromotionPage() {
                   {/* Noorani classes table */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-gray-800">নূরানী বিভাগ ({nooraniRows.length}টি শ্রেণি)</h3>
-                      {nooraniRows.some((r) => r.canPromote) && (
+                      <h3 className="font-bold text-gray-800">নূরানী বিভাগ ({nooraniRows.length}টি শ্রেণি — পরবর্তী শ্রেণিতে প্রমোশন)</h3>
+                      {allPromotableNoorani.length > 0 && (
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() =>
-                            setSelectedAutoClassIds(
-                              allPromotableChecked
-                                ? []
-                                : nooraniRows.filter((r) => r.canPromote).map((r) => r.fromClassId)
-                            )
+                            toggleGroupSelection(allPromotableNoorani, !allPromotableNooraniChecked)
                           }
                         >
-                          {allPromotableChecked ? "সব বাতিল করুন" : "সবাই নির্বাচন করুন"}
+                          {allPromotableNooraniChecked ? "সব বাতিল করুন" : "নূরানী সব নির্বাচন করুন"}
                         </Button>
                       )}
                     </div>
@@ -557,14 +567,10 @@ export default function PromotionPage() {
                           <TableRow>
                             <TableHead className="w-[50px]">
                               <Checkbox
-                                checked={allPromotableChecked}
-                                disabled={!nooraniRows.some((r) => r.canPromote)}
+                                checked={allPromotableNooraniChecked}
+                                disabled={allPromotableNoorani.length === 0}
                                 onCheckedChange={(checked) =>
-                                  setSelectedAutoClassIds(
-                                    checked
-                                      ? nooraniRows.filter((r) => r.canPromote).map((r) => r.fromClassId)
-                                      : []
-                                  )
+                                  toggleGroupSelection(allPromotableNoorani, Boolean(checked))
                                 }
                               />
                             </TableHead>
@@ -638,22 +644,95 @@ export default function PromotionPage() {
                     </div>
                   </div>
 
-                  {/* Hifz excluded notice */}
+                  {/* Hifz year-only rollover table */}
                   {hifzRows.length > 0 && (
-                    <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-amber-800">
-                        <Ban className="w-4 h-4" />
-                        হিফজুল কুরআন বিভাগ — কোনো প্রমোশন হবে না (বাদ দেওয়া হয়েছে)
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {hifzRows.map((row) => (
-                          <span
-                            key={row.fromClassId}
-                            className="px-3 py-1 rounded-full text-xs font-medium bg-white border border-amber-200 text-amber-800"
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-blue-900 flex items-center gap-2">
+                          <CalendarDays className="w-4 h-4 text-blue-600" />
+                          হিফজুল কুরআন বিভাগ ({hifzRows.length}টি শাখা — একই শ্রেণিতে শুধু শিক্ষাবর্ষ {targetYear})
+                        </h3>
+                        {allPromotableHifz.length > 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              toggleGroupSelection(allPromotableHifz, !allPromotableHifzChecked)
+                            }
                           >
-                            {row.fromClassName}: {row.studentCount} জন (অপরিবর্তিত থাকবে)
-                          </span>
-                        ))}
+                            {allPromotableHifzChecked ? "সব বাতিল করুন" : "হিফজ সব নির্বাচন করুন"}
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="rounded-md border border-blue-200 overflow-x-auto">
+                        <Table>
+                          <TableHeader className="bg-blue-50/70">
+                            <TableRow>
+                              <TableHead className="w-[50px]">
+                                <Checkbox
+                                  checked={allPromotableHifzChecked}
+                                  disabled={allPromotableHifz.length === 0}
+                                  onCheckedChange={(checked) =>
+                                    toggleGroupSelection(allPromotableHifz, Boolean(checked))
+                                  }
+                                />
+                              </TableHead>
+                              <TableHead>বর্তমান শাখা ({academicYear})</TableHead>
+                              <TableHead className="text-center">শিক্ষার্থী</TableHead>
+                              <TableHead>নতুন শিক্ষাবর্ষ ({targetYear})</TableHead>
+                              <TableHead>অবস্থা</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {hifzRows.map((row) => (
+                              <TableRow
+                                key={row.fromClassId}
+                                className={
+                                  row.canPromote && selectedAutoClassIds.includes(row.fromClassId)
+                                    ? 'bg-blue-50/60'
+                                    : ''
+                                }
+                              >
+                                <TableCell>
+                                  <Checkbox
+                                    checked={row.canPromote && selectedAutoClassIds.includes(row.fromClassId)}
+                                    disabled={!row.canPromote}
+                                    onCheckedChange={(checked) =>
+                                      toggleAutoClass(row.fromClassId, Boolean(checked))
+                                    }
+                                  />
+                                </TableCell>
+                                <TableCell className="font-semibold">
+                                  {row.fromClassName}
+                                  <span className="ml-2 text-xs text-gray-500">({row.fromDepartment})</span>
+                                </TableCell>
+                                <TableCell className="text-center font-bold">{row.studentCount} জন</TableCell>
+                                <TableCell>
+                                  <span className="inline-flex items-center gap-2 font-semibold text-blue-700">
+                                    <ArrowRight className="w-4 h-4" />
+                                    {row.targetClassName} ({targetYear} — শ্রেণি অপরিবর্তিত)
+                                  </span>
+                                </TableCell>
+                                <TableCell>
+                                  {!row.canPromote ? (
+                                    <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                                      {row.skipReason || 'বাদ'}
+                                    </span>
+                                  ) : row.targetClassExists ? (
+                                    <span className="px-2 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                                      শুধু শিক্ষাবর্ষ আপডেট
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                                      নতুন শাখা তৈরি + বর্ষ আপডেট
+                                    </span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       </div>
                     </div>
                   )}
@@ -688,24 +767,33 @@ export default function PromotionPage() {
                       </DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle>নূরানী বিভাগ অটো প্রমোশন নিশ্চিত করুন</DialogTitle>
+                          <DialogTitle>প্রমোশন ও শিক্ষাবর্ষ আপডেট নিশ্চিত করুন</DialogTitle>
                           <DialogDescription>
-                            মোট <strong>{selectedAutoStudentTotal} জন</strong> শিক্ষার্থীকে <strong>{academicYear}</strong> থেকে <strong>{targetYear}</strong> সালের পরবর্তী শ্রেণিতে প্রমোশন করা হবে। হিফজ বিভাগের কোনো শিক্ষার্থী পরিবর্তন হবে না।
+                            মোট <strong>{selectedAutoStudentTotal} জন</strong> শিক্ষার্থীকে <strong>{academicYear}</strong> থেকে <strong>{targetYear}</strong> সালে আপডেট করা হবে। নূরানী শ্রেণি পরবর্তী ক্লাসে যাবে এবং হিফজ বিভাগের শুধুমাত্র শিক্ষাবর্ষ পরিবর্তন হবে (শ্রেণি, বিভাগ ও রোল অপরিবর্তিত থাকবে)।
                           </DialogDescription>
                         </DialogHeader>
-                        <ul className="space-y-2 py-2 text-sm">
+                        <ul className="space-y-2 py-2 text-sm max-h-64 overflow-y-auto">
                           {selectedAutoRows.map((r) => (
                             <li
                               key={r.fromClassId}
-                              className="flex items-center justify-between p-2 rounded bg-green-50 border border-green-100"
+                              className={`flex items-center justify-between p-2 rounded border ${
+                                r.yearOnly
+                                  ? 'bg-blue-50 border-blue-100'
+                                  : 'bg-green-50 border-green-100'
+                              }`}
                             >
                               <span>
                                 <strong>{r.fromClassName}</strong> → <strong>{r.targetClassName} ({targetYear})</strong>
+                                {r.yearOnly && (
+                                  <span className="ml-2 text-xs text-blue-700">[শুধু শিক্ষাবর্ষ]</span>
+                                )}
                                 {!r.targetClassExists && (
-                                  <span className="ml-2 text-xs text-blue-700">[নতুন তৈরি হবে]</span>
+                                  <span className="ml-2 text-xs text-indigo-700">[নতুন তৈরি হবে]</span>
                                 )}
                               </span>
-                              <span className="font-bold text-green-800">{r.studentCount} জন</span>
+                              <span className={`font-bold ${r.yearOnly ? 'text-blue-800' : 'text-green-800'}`}>
+                                {r.studentCount} জন
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -766,14 +854,10 @@ export default function PromotionPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {classes.map((c) => (
-                      <SelectItem
-                        key={c.id}
-                        value={c.id}
-                        disabled={isHifzDepartment(c.department)}
-                      >
+                      <SelectItem key={c.id} value={c.id}>
                         {c.name}
                         {c.department ? ` (${c.department.trim()})` : ''}
-                        {isHifzDepartment(c.department) ? ' — প্রমোশন নাই' : ''}
+                        {isHifzDepartment(c.department) ? ' — শুধু শিক্ষাবর্ষ' : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -798,15 +882,15 @@ export default function PromotionPage() {
               </div>
 
               {selectedFromIsHifz && (
-                <div className="col-span-1 md:col-span-3 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-                  হিফজ বিভাগের শিক্ষার্থীদের প্রমোশন করা হয় না।
+                <div className="col-span-1 md:col-span-3 p-3 rounded-md bg-blue-50 border border-blue-200 text-blue-800 text-sm">
+                  হিফজ বিভাগের শিক্ষার্থীদের শুধুমাত্র শিক্ষাবর্ষ {targetYear} সালে আপডেট হবে; শ্রেণি, বিভাগ ও রোল অপরিবর্তিত থাকবে। ({targetYear} সালের একই শাখা তৈরি না থাকলে উপরের &ldquo;অটো প্রমোশন (নূরানী ও হিফজ)&rdquo; ট্যাব ব্যবহার করুন।)
                 </div>
               )}
 
               <div className="col-span-1 md:col-span-3 flex justify-end gap-2">
                 <Button
                   onClick={handleLoadResults}
-                  disabled={loading || !selectedBranch || !fromClass || !examId || selectedFromIsHifz}
+                  disabled={loading || !selectedBranch || !fromClass || !examId}
                   className="gap-2"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCw className="w-4 h-4" />}

@@ -1,4 +1,7 @@
 -- Atomic student promotion RPC
+-- Supports both:
+--   1) Standard/Noorani class promotion (moves to next class, updates year + roll)
+--   2) Hifz year-only promotion (keeps same class_name, department, and roll; updates academic_year only)
 CREATE OR REPLACE FUNCTION public.promote_students_atomic(payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -17,6 +20,7 @@ DECLARE
   v_item jsonb;
   v_promoted_count integer := 0;
   v_log_id uuid;
+  v_is_hifz boolean := false;
 BEGIN
   -- Require authenticated user
   IF auth.role() NOT IN ('authenticated', 'service_role') THEN
@@ -48,24 +52,31 @@ BEGIN
     RAISE EXCEPTION 'Cannot promote students across different branches';
   END IF;
 
-  -- Never promote Hifz department classes
-  IF lower(COALESCE(v_from_class.department, '')) ~ '(হিফজ|হেফজ|hifz)' THEN
-    RAISE EXCEPTION 'Hifz department students cannot be promoted';
-  END IF;
+  v_is_hifz := lower(COALESCE(v_from_class.department, '')) ~ '(হিফজ|হেফজ|hifz)'
+    OR COALESCE((payload->>'year_only')::boolean, false);
 
   -- Update each promoted student
   FOR v_item IN SELECT * FROM jsonb_array_elements(v_students)
   LOOP
-    UPDATE public.students
-    SET
-      class_name = v_to_class.name,
-      department = COALESCE(NULLIF(v_to_class.department, ''), department),
-      academic_year = v_academic_year,
-      roll_no = NULLIF(v_item->>'new_roll', ''),
-      roll_number = NULLIF(v_item->>'new_roll', '')
-    WHERE id = (v_item->>'id')::uuid
-      AND status = 'active'
-      AND NOT (lower(COALESCE(department, '')) ~ '(হিফজ|হেফজ|hifz)');
+    IF v_is_hifz THEN
+      -- Hifz: update academic_year ONLY; preserve class_name, department, and roll
+      UPDATE public.students
+      SET academic_year = v_academic_year
+      WHERE id = (v_item->>'id')::uuid
+        AND status = 'active';
+    ELSE
+      -- Non-Hifz: update class, department, academic_year, and roll
+      UPDATE public.students
+      SET
+        class_name = v_to_class.name,
+        department = COALESCE(NULLIF(v_to_class.department, ''), department),
+        academic_year = v_academic_year,
+        roll_no = NULLIF(v_item->>'new_roll', ''),
+        roll_number = NULLIF(v_item->>'new_roll', '')
+      WHERE id = (v_item->>'id')::uuid
+        AND status = 'active'
+        AND NOT (lower(COALESCE(department, '')) ~ '(হিফজ|হেফজ|hifz)');
+    END IF;
 
     IF FOUND THEN
       v_promoted_count := v_promoted_count + 1;
@@ -101,7 +112,7 @@ BEGIN
             'id', elem->>'student_id',
             'name_bn', COALESCE(NULLIF(elem->>'name_bn', ''), elem->>'name_en'),
             'old_roll', COALESCE(elem->>'roll_no', ''),
-            'new_roll', elem->>'new_roll',
+            'new_roll', CASE WHEN v_is_hifz THEN COALESCE(elem->>'roll_no', '') ELSE elem->>'new_roll' END,
             'marks', COALESCE((elem->>'total_marks')::numeric, 0),
             'is_manual', COALESCE((elem->>'is_manual')::boolean, false),
             'manual_reason', elem->>'manual_reason'

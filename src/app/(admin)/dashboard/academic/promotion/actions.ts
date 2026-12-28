@@ -11,6 +11,7 @@ import {
 } from "@/lib/secondaryEnrollment";
 import {
   calculatePromotionLogic,
+  findMatchingHifzTargetClass,
   findMatchingNooraniTargetClass,
   getNextNooraniClassName,
   isNooraniDepartment,
@@ -85,9 +86,7 @@ export async function getPromotionList(
     .single();
   if (sourceError || !source) throw new Error("সোর্স শ্রেণি খুঁজে পাওয়া যায়নি");
 
-  if (isHifzDepartment(source.department)) {
-    throw new Error("হিফজ বিভাগের শিক্ষার্থীদের প্রমোশন করা হয় না।");
-  }
+  const sourceIsHifz = isHifzDepartment(source.department);
 
   const { data: exam, error: examError } = await supabase
     .from("exams")
@@ -112,7 +111,7 @@ export async function getPromotionList(
   const students = (allStudents || [])
     .filter(
       (s: any) =>
-        !isHifzDepartment(s.department) &&
+        (sourceIsHifz || !isHifzDepartment(s.department)) &&
         normalizeAcademicText(s.class_name) === sourceNormName &&
         departmentsMatch(s.department, source.department)
     )
@@ -130,6 +129,25 @@ export async function getPromotionList(
     .eq("is_active", true);
   if (subjectError) throw subjectError;
   if (!subjects?.length) {
+    if (sourceIsHifz) {
+      // Hifz classes often have no exam subjects; return students for year-only rollover
+      return students.map((s: any) => ({
+        id: s.id,
+        student_id: s.student_id,
+        name_en: s.name_en || s.name_bn || "Unknown",
+        name_bn: s.name_bn || "",
+        roll_no: s.roll_no || "",
+        total_marks: 0,
+        gpa: 0,
+        status: "manual_passed" as const,
+        failed_subjects: [],
+        subject_marks: {},
+        prev_class_name: source.name,
+        is_manual: true,
+        manual_reason: "হিফজ শিক্ষাবর্ষ প্রমোশন (একই শ্রেণি)",
+        new_roll: parseRollNumber(s.roll_no) || undefined,
+      }));
+    }
     throw new Error("এই শ্রেণির কোনো সক্রিয় বিষয় পাওয়া যায়নি।");
   }
 
@@ -179,10 +197,18 @@ async function executePromotionDirect(
     academicYear: number;
     totalStudents: number;
     students: PromotionStudent[];
+    yearOnly?: boolean;
   }
 ): Promise<{ promotedCount: number; warning?: string }> {
-  const { fromClassId, toClassId, examId, academicYear, totalStudents, students } =
-    params;
+  const {
+    fromClassId,
+    toClassId,
+    examId,
+    academicYear,
+    totalStudents,
+    students,
+    yearOnly = false,
+  } = params;
 
   const [{ data: fromClass, error: fromErr }, { data: toClass, error: toErr }] =
     await Promise.all([
@@ -203,9 +229,8 @@ async function executePromotionDirect(
   if (fromClass.branch_id !== toClass.branch_id) {
     throw new Error("ভিন্ন শাখার শ্রেণিতে প্রমোশন করা যাবে না।");
   }
-  if (isHifzDepartment(fromClass.department)) {
-    throw new Error("হিফজ বিভাগের শিক্ষার্থীদের প্রমোশন করা হয় না।");
-  }
+
+  const isHifzYearOnly = yearOnly || isHifzDepartment(fromClass.department);
 
   const candidateIds = students.map((s) => s.id).filter(Boolean);
   if (!candidateIds.length) {
@@ -226,11 +251,12 @@ async function executePromotionDirect(
 
   const eligibleStudents = students.filter((s) => {
     const snap = snapshotMap.get(s.id);
-    return snap && snap.status === "active" && !isHifzDepartment(snap.department);
+    if (!snap || snap.status !== "active") return false;
+    return isHifzYearOnly ? true : !isHifzDepartment(snap.department);
   });
 
   if (!eligibleStudents.length) {
-    throw new Error("প্রমোশনযোগ্য কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি (হিফজ বিভাগ বাদ দেওয়া হয়েছে)।");
+    throw new Error("প্রমোশনযোগ্য কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।");
   }
 
   const updatedSnapshots: any[] = [];
@@ -238,17 +264,23 @@ async function executePromotionDirect(
     for (let i = 0; i < eligibleStudents.length; i++) {
       const s = eligibleStudents[i];
       const prev = snapshotMap.get(s.id);
-      const nextRoll = String(s.new_roll || i + 1);
+
+      const updateFields = isHifzYearOnly
+        ? {
+            // Hifz: ONLY update academic_year; preserve class_name, department, and roll!
+            academic_year: academicYear,
+          }
+        : {
+            class_name: toClass.name,
+            department: toClass.department || prev.department,
+            academic_year: academicYear,
+            roll_no: String(s.new_roll || i + 1),
+            roll_number: String(s.new_roll || i + 1),
+          };
 
       const { error: updErr } = await supabase
         .from("students")
-        .update({
-          class_name: toClass.name,
-          department: toClass.department || prev.department,
-          academic_year: academicYear,
-          roll_no: nextRoll,
-          roll_number: nextRoll,
-        })
+        .update(updateFields)
         .eq("id", s.id);
 
       if (updErr) {
@@ -295,10 +327,11 @@ async function executePromotionDirect(
         id: s.student_id,
         name_bn: s.name_bn || s.name_en,
         old_roll: s.roll_no,
-        new_roll: s.new_roll || idx + 1,
+        new_roll: isHifzYearOnly ? s.roll_no : s.new_roll || idx + 1,
         marks: s.total_marks || 0,
         is_manual: Boolean(s.is_manual),
-        manual_reason: s.manual_reason,
+        manual_reason:
+          s.manual_reason || (isHifzYearOnly ? "হিফজ শিক্ষাবর্ষ প্রমোশন (একই শ্রেণি)" : undefined),
       }))
     ),
   };
@@ -309,7 +342,7 @@ async function executePromotionDirect(
 
   if (logError) {
     console.error("Promotion log warning:", logError);
-    warning = `শিক্ষার্থীরা সফলভাবে প্রমোশন হয়েছে, তবে হিস্টোরি লগ সংরক্ষণ হয়নি: ${logError.message}`;
+    warning = `শিক্ষার্থীরা সফলভাবে আপডেট হয়েছে, তবে হিস্টোরি লগ সংরক্ষণ হয়নি: ${logError.message}`;
   }
 
   return { promotedCount: eligibleStudents.length, warning };
@@ -329,9 +362,7 @@ export async function promoteStudents(
     .select("id, department")
     .eq("id", fromClassId)
     .single();
-  if (sourceClass && isHifzDepartment(sourceClass.department)) {
-    throw new Error("হিফজ বিভাগের শিক্ষার্থীদের প্রমোশন করা হয় না।");
-  }
+  const isHifzYearOnly = Boolean(sourceClass && isHifzDepartment(sourceClass.department));
 
   const fresh = await getPromotionList(fromClassId, examId);
   const passedStudents = students.filter(
@@ -341,11 +372,18 @@ export async function promoteStudents(
     return { success: false, message: "প্রমোশনের জন্য কোনো শিক্ষার্থী নির্বাচিত নেই" };
   }
 
-  // Re-assign clean sequential rolls 1..N for the selected students
   const normalizedStudents = passedStudents.map((student, idx) => {
     const actual = fresh.find((item) => item.id === student.id);
     if (!actual) {
       throw new Error("শিক্ষার্থীর তথ্য পরিবর্তিত হয়েছে; অনুগ্রহ করে আবার লোড করুন।");
+    }
+    if (isHifzYearOnly) {
+      return {
+        ...student,
+        new_roll: parseRollNumber(actual.roll_no) || undefined,
+        is_manual: true,
+        manual_reason: "হিফজ শিক্ষাবর্ষ প্রমোশন (একই শ্রেণি)",
+      };
     }
     if (student.status === "manual_passed" && !student.manual_reason?.trim()) {
       return {
@@ -366,6 +404,7 @@ export async function promoteStudents(
       to_class_id: toClassId,
       exam_id: examId,
       academic_year: academicYear,
+      year_only: isHifzYearOnly,
       total_students: fresh.length,
       students: normalizedStudents,
     },
@@ -385,6 +424,7 @@ export async function promoteStudents(
       academicYear,
       totalStudents: fresh.length,
       students: normalizedStudents,
+      yearOnly: isHifzYearOnly,
     });
     promotedCount = directRes.promotedCount;
     warning = directRes.warning;
@@ -395,11 +435,13 @@ export async function promoteStudents(
   revalidatePath("/dashboard/academic/promotion");
   revalidatePath("/dashboard/academic/promotion/history");
 
+  const actionLabel = isHifzYearOnly
+    ? `সফলভাবে ${promotedCount} জন হিফজ শিক্ষার্থীর শিক্ষাবর্ষ ${academicYear} সালে আপডেট করা হয়েছে (শ্রেণি অপরিবর্তিত)!`
+    : `সফলভাবে ${promotedCount} জন শিক্ষার্থীকে প্রমোশন করা হয়েছে!`;
+
   return {
     success: true,
-    message: warning
-      ? `সফলভাবে ${promotedCount} জন শিক্ষার্থীকে প্রমোশন করা হয়েছে। (${warning})`
-      : `সফলভাবে ${promotedCount} জন শিক্ষার্থীকে প্রমোশন করা হয়েছে!`,
+    message: warning ? `${actionLabel} (${warning})` : actionLabel,
   };
 }
 
@@ -413,6 +455,7 @@ export type AutoPromotionPreviewRow = {
   targetClassExists: boolean;
   targetDepartment: string;
   category: "noorani" | "hifz" | "other";
+  yearOnly: boolean;
   canPromote: boolean;
   skipReason?: string;
 };
@@ -467,18 +510,20 @@ export async function getAutoPromotionPreview(
     const studentCount = matchingStudents.length;
 
     if (isHifzDepartment(cls.department)) {
+      const targetMatch = findMatchingHifzTargetClass(targetClasses, cls.name);
       return {
         fromClassId: cls.id,
         fromClassName: cls.name,
         fromDepartment: cls.department || "হিফজুল কুরআন",
         studentCount,
-        targetClassName: null,
-        targetClassId: null,
-        targetClassExists: false,
-        targetDepartment: cls.department || "হিফজুল কুরআন",
+        targetClassName: targetMatch?.name || cls.name,
+        targetClassId: targetMatch?.id || null,
+        targetClassExists: Boolean(targetMatch),
+        targetDepartment: targetMatch?.department || cls.department || "হিফজুল কুরআন",
         category: "hifz" as const,
-        canPromote: false,
-        skipReason: "হিফজ বিভাগ — প্রমোশন হবে না",
+        yearOnly: true,
+        canPromote: studentCount > 0,
+        skipReason: studentCount === 0 ? "কোনো শিক্ষার্থী নেই" : undefined,
       };
     }
 
@@ -495,6 +540,7 @@ export async function getAutoPromotionPreview(
           targetClassExists: false,
           targetDepartment: existingNooraniTargetDept,
           category: "noorani" as const,
+          yearOnly: false,
           canPromote: false,
           skipReason: "নূরানী বিভাগের শেষ শ্রেণি (একক প্রমোশন ট্যাব ব্যবহার করুন)",
         };
@@ -516,6 +562,7 @@ export async function getAutoPromotionPreview(
         targetClassExists: Boolean(targetMatch),
         targetDepartment: targetMatch?.department || existingNooraniTargetDept,
         category: "noorani" as const,
+        yearOnly: false,
         canPromote: studentCount > 0,
         skipReason: studentCount === 0 ? "কোনো শিক্ষার্থী নেই" : undefined,
       };
@@ -531,6 +578,7 @@ export async function getAutoPromotionPreview(
       targetClassExists: false,
       targetDepartment: cls.department || "",
       category: "other" as const,
+      yearOnly: false,
       canPromote: false,
       skipReason: "অন্যান্য বিভাগ (একক প্রমোশন ট্যাব ব্যবহার করুন)",
     };
@@ -542,6 +590,7 @@ export type AutoPromotionResultItem = {
   toClassName: string;
   promotedCount: number;
   createdTargetClass: boolean;
+  yearOnly: boolean;
   warning?: string;
 };
 
@@ -561,7 +610,7 @@ export async function promoteDepartmentAuto(
     throw new Error("পরবর্তী শিক্ষাবর্ষ পূর্বের শিক্ষাবর্ষের চেয়ে বড় হতে হবে।");
   }
   if (!selectedClassIds.length) {
-    throw new Error("অন্তত একটি নূরানী শ্রেণি নির্বাচন করুন।");
+    throw new Error("অন্তত একটি শ্রেণি নির্বাচন করুন।");
   }
 
   const supabase = await createClient();
@@ -596,22 +645,26 @@ export async function promoteDepartmentAuto(
     targetClasses.find((c: any) => isNooraniDepartment(c.department))?.department ||
     NOORANI_TARGET_DEPARTMENT_DEFAULT;
 
-  // Strictly only allow selected Noorani classes (never Hifz) and sort HIGHEST → LOWEST grade
+  // Allow Noorani (next class promotion) and Hifz (year-only rollover).
+  // Sort Noorani HIGHEST → LOWEST grade first so no student is ever double-promoted.
   const selectedClasses = (fromClassesRes.data || [])
     .filter(
       (c: any) =>
         selectedClassIds.includes(c.id) &&
-        !isHifzDepartment(c.department) &&
-        isNooraniDepartment(c.department)
+        (isNooraniDepartment(c.department) || isHifzDepartment(c.department))
     )
-    .sort(
-      (a: any, b: any) =>
+    .sort((a: any, b: any) => {
+      const aHifz = isHifzDepartment(a.department) ? 1 : 0;
+      const bHifz = isHifzDepartment(b.department) ? 1 : 0;
+      if (aHifz !== bHifz) return aHifz - bHifz; // Noorani first, then Hifz
+      return (
         getClassOrder(normalizeAcademicText(b.name)) -
         getClassOrder(normalizeAcademicText(a.name))
-    );
+      );
+    });
 
   if (!selectedClasses.length) {
-    throw new Error("নির্বাচিত কোনো নূরানী শ্রেণি পাওয়া যায়নি (হিফজ বিভাগ বাদ দেওয়া হয়েছে)।");
+    throw new Error("নির্বাচিত কোনো নূরানী বা হিফজ শ্রেণি পাওয়া যায়নি।");
   }
 
   const allFromStudents = studentsRes.data || [];
@@ -619,13 +672,16 @@ export async function promoteDepartmentAuto(
   let totalPromoted = 0;
 
   for (const sourceClass of selectedClasses) {
-    const nextClassName = getNextNooraniClassName(sourceClass.name);
-    if (!nextClassName) continue;
+    const isHifzClass = isHifzDepartment(sourceClass.department);
+    const desiredTargetName = isHifzClass
+      ? sourceClass.name
+      : getNextNooraniClassName(sourceClass.name);
+    if (!desiredTargetName) continue;
 
     const sourceNormName = normalizeAcademicText(sourceClass.name);
     const classStudents = allFromStudents.filter(
       (s: any) =>
-        !isHifzDepartment(s.department) &&
+        (isHifzClass || !isHifzDepartment(s.department)) &&
         normalizeAcademicText(s.class_name) === sourceNormName &&
         departmentsMatch(s.department, sourceClass.department)
     );
@@ -633,21 +689,27 @@ export async function promoteDepartmentAuto(
     if (!classStudents.length) continue;
 
     // Ensure target class exists in targetYear
-    let targetClass = findMatchingNooraniTargetClass(
-      targetClasses,
-      nextClassName,
-      existingNooraniTargetDept
-    );
+    let targetClass = isHifzClass
+      ? findMatchingHifzTargetClass(targetClasses, sourceClass.name)
+      : findMatchingNooraniTargetClass(
+          targetClasses,
+          desiredTargetName,
+          existingNooraniTargetDept
+        );
     let createdTargetClass = false;
 
     if (!targetClass) {
+      const newTargetDept = isHifzClass
+        ? sourceClass.department || "হিফজুল কুরআন"
+        : existingNooraniTargetDept;
+
       const { data: created, error: createErr } = await supabase
         .from("academic_classes")
         .insert([
           {
             branch_id: parseInt(branchId, 10),
-            name: nextClassName,
-            department: existingNooraniTargetDept,
+            name: desiredTargetName,
+            department: newTargetDept,
             academic_year: targetYear,
             is_active: true,
             allow_residential: true,
@@ -658,7 +720,7 @@ export async function promoteDepartmentAuto(
 
       if (createErr || !created) {
         throw new Error(
-          `${targetYear} সালের "${nextClassName}" শ্রেণি তৈরি করা যায়নি: ${createErr?.message || "Unknown error"}`
+          `${targetYear} সালের "${desiredTargetName}" শ্রেণি তৈরি করা যায়নি: ${createErr?.message || "Unknown error"}`
         );
       }
 
@@ -669,37 +731,11 @@ export async function promoteDepartmentAuto(
 
     if (!targetClass) continue;
 
-    // Build promotion list: merit order if exam selected & marks exist, otherwise existing roll order
     let orderedStudents: PromotionStudent[] = [];
 
-    if (examId) {
-      try {
-        const ranked = await getPromotionList(sourceClass.id, examId);
-        if (ranked.length > 0) {
-          orderedStudents = ranked.map((s, idx) => ({
-            ...s,
-            status: s.status === "passed" ? "passed" : "manual_passed",
-            is_manual: s.status !== "passed",
-            manual_reason: s.status !== "passed" ? "নূরানী অটো প্রমোশন" : undefined,
-            new_roll: idx + 1,
-          }));
-        }
-      } catch {
-        // If this class has no exam subjects/marks yet, fall back to direct roll order
-      }
-    }
-
-    if (!orderedStudents.length) {
-      const sorted = [...classStudents].sort((a: any, b: any) => {
-        const rA = parseRollNumber(a.roll_number ?? a.roll_no);
-        const rB = parseRollNumber(b.roll_number ?? b.roll_no);
-        if (rA > 0 && rB > 0 && rA !== rB) return rA - rB;
-        if (rA > 0 && rB === 0) return -1;
-        if (rA === 0 && rB > 0) return 1;
-        return String(a.student_id || "").localeCompare(String(b.student_id || ""));
-      });
-
-      orderedStudents = sorted.map((s: any, idx: number) => ({
+    if (isHifzClass) {
+      // Hifz year-only rollover: keep exact same class, department, and existing roll
+      orderedStudents = classStudents.map((s: any) => ({
         id: s.id,
         student_id: s.student_id,
         name_en: s.name_en || s.name_bn || "Unknown",
@@ -712,9 +748,54 @@ export async function promoteDepartmentAuto(
         subject_marks: {},
         prev_class_name: sourceClass.name,
         is_manual: true,
-        manual_reason: "নূরানী অটো প্রমোশন",
-        new_roll: idx + 1,
+        manual_reason: "হিফজ শিক্ষাবর্ষ প্রমোশন (একই শ্রেণি)",
+        new_roll: parseRollNumber(s.roll_number ?? s.roll_no) || undefined,
       }));
+    } else {
+      if (examId) {
+        try {
+          const ranked = await getPromotionList(sourceClass.id, examId);
+          if (ranked.length > 0) {
+            orderedStudents = ranked.map((s, idx) => ({
+              ...s,
+              status: s.status === "passed" ? "passed" : "manual_passed",
+              is_manual: s.status !== "passed",
+              manual_reason: s.status !== "passed" ? "নূরানী অটো প্রমোশন" : undefined,
+              new_roll: idx + 1,
+            }));
+          }
+        } catch {
+          // If this class has no exam subjects/marks yet, fall back to direct roll order
+        }
+      }
+
+      if (!orderedStudents.length) {
+        const sorted = [...classStudents].sort((a: any, b: any) => {
+          const rA = parseRollNumber(a.roll_number ?? a.roll_no);
+          const rB = parseRollNumber(b.roll_number ?? b.roll_no);
+          if (rA > 0 && rB > 0 && rA !== rB) return rA - rB;
+          if (rA > 0 && rB === 0) return -1;
+          if (rA === 0 && rB > 0) return 1;
+          return String(a.student_id || "").localeCompare(String(b.student_id || ""));
+        });
+
+        orderedStudents = sorted.map((s: any, idx: number) => ({
+          id: s.id,
+          student_id: s.student_id,
+          name_en: s.name_en || s.name_bn || "Unknown",
+          name_bn: s.name_bn || "",
+          roll_no: s.roll_no || s.roll_number || "",
+          total_marks: 0,
+          gpa: 0,
+          status: "manual_passed",
+          failed_subjects: [],
+          subject_marks: {},
+          prev_class_name: sourceClass.name,
+          is_manual: true,
+          manual_reason: "নূরানী অটো প্রমোশন",
+          new_roll: idx + 1,
+        }));
+      }
     }
 
     const { error: rpcErr } = await supabase.rpc("promote_students_atomic", {
@@ -723,6 +804,7 @@ export async function promoteDepartmentAuto(
         to_class_id: targetClass.id,
         exam_id: examId || null,
         academic_year: targetYear,
+        year_only: isHifzClass,
         total_students: orderedStudents.length,
         students: orderedStudents,
       },
@@ -744,6 +826,7 @@ export async function promoteDepartmentAuto(
         academicYear: targetYear,
         totalStudents: orderedStudents.length,
         students: orderedStudents,
+        yearOnly: isHifzClass,
       });
       promotedCount = directRes.promotedCount;
       warning = directRes.warning;
@@ -755,6 +838,7 @@ export async function promoteDepartmentAuto(
       toClassName: targetClass.name,
       promotedCount,
       createdTargetClass,
+      yearOnly: isHifzClass,
       warning,
     });
   }
@@ -768,7 +852,7 @@ export async function promoteDepartmentAuto(
     success: true,
     totalPromoted,
     results,
-    message: `সফলভাবে মোট ${totalPromoted} জন শিক্ষার্থীকে ${targetYear} সালে প্রমোশন করা হয়েছে!`,
+    message: `সফলভাবে মোট ${totalPromoted} জন শিক্ষার্থীকে ${targetYear} সালে প্রমোশন/আপডেট করা হয়েছে!`,
   };
 }
 
