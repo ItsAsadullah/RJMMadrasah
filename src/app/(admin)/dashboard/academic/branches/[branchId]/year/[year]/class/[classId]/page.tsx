@@ -1,6 +1,7 @@
 "use client";
 import { STUDENT_STATUSES, getStudentStatus } from "@/lib/studentStatus";
-import { filterAndResolveStudentsForClass, attachSecondaryEnrollments } from "@/lib/secondaryEnrollment";
+import { filterAndResolveStudentsForClass, parseRollNumber } from "@/lib/secondaryEnrollment";
+import { fetchStudentsForBranchYear } from "@/lib/academicHistory";
 
 import { useState, useEffect, use } from "react";
 import { supabase } from "@/lib/supabase/client";
@@ -28,14 +29,20 @@ export default function ClassDashboard({ params }: { params: Promise<{ branchId:
       const { data: cls } = await supabase.from("academic_classes").select("*, branches(name), departments(name)").eq("id", classId).single();
       if (cls) {
           setClassInfo(cls);
-          const { data: rawStu } = await supabase
-              .from("students")
-              .select("*")
-              .eq("branch_id", parseInt(branchId))
-              .eq("academic_year", parseInt(year))
-              .order("name_bn", { ascending: true });
-          const stu = await attachSecondaryEnrollments(supabase, rawStu || []);
-          setStudents(filterAndResolveStudentsForClass(stu, cls));
+          const stu = await fetchStudentsForBranchYear(
+              supabase,
+              parseInt(branchId, 10),
+              parseInt(year, 10)
+          );
+          const resolved = filterAndResolveStudentsForClass(stu, cls).sort((a, b) => {
+              const rA = parseRollNumber(a.roll_number ?? a.roll_no);
+              const rB = parseRollNumber(b.roll_number ?? b.roll_no);
+              if (rA > 0 && rB > 0 && rA !== rB) return rA - rB;
+              if (rA > 0 && rB === 0) return -1;
+              if (rA === 0 && rB > 0) return 1;
+              return String(a.name_bn || a.name_en || "").localeCompare(String(b.name_bn || b.name_en || ""), "bn");
+          });
+          setStudents(resolved);
       }
       setLoading(false);
     }
@@ -48,7 +55,9 @@ export default function ClassDashboard({ params }: { params: Promise<{ branchId:
     const filteredStudents = students.filter(student => {
       // ১. নাম বা মোবাইল দিয়ে সার্চ
       const matchesSearch = 
-        student.name_bn.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (student.name_bn || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (student.name_en || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (student.student_id || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
         student.father_mobile?.includes(searchTerm) ||
         student.birth_reg_no?.includes(searchTerm);
 
@@ -168,10 +177,16 @@ export default function ClassDashboard({ params }: { params: Promise<{ branchId:
                                   <TableRow key={student.id} className="hover:bg-gray-50">
                                       <TableCell className="font-bold text-gray-800">
                                           <div className="flex flex-wrap items-center gap-2">
-                                              <span>{student.name_bn}</span>
+                                              <span>{student.name_bn || student.name_en}</span>
                                               {student.is_secondary_enrollment && student.origin_badge && (
                                                   <span className="inline-block bg-purple-100 text-purple-800 border border-purple-200 px-2 py-0.5 rounded-full text-[11px] font-semibold">
                                                       {student.origin_badge}
+                                                  </span>
+                                              )}
+                                              {student.is_historical_record && student.promoted_to_year && (
+                                                  <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                                                      → {student.promoted_to_year}: {student.promoted_to_class}
+                                                      {student.promoted_to_roll ? ` (রোল: ${student.promoted_to_roll})` : ""}
                                                   </span>
                                               )}
                                           </div>

@@ -8,7 +8,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Plus, Trash2, Layers, Calendar, ArrowRight, Settings, Loader2, ChevronLeft, Edit, Save, BookOpen, Users, ArrowUpDown } from "lucide-react";
 import Link from "next/link";
 import { departments, classesByDept } from "@/data/bangladesh-data";
-import { filterAndResolveStudentsForClass, attachSecondaryEnrollments } from "@/lib/secondaryEnrollment";
+import { filterAndResolveStudentsForClass } from "@/lib/secondaryEnrollment";
+import { fetchStudentsForBranchYear } from "@/lib/academicHistory";
+import { getClassOrder } from "@/lib/classOrder";
 
 // --- ক্লাসের লজিক্যাল অর্ডার ---
 const classOrder = [
@@ -45,12 +47,9 @@ export default function ClassListPage({ params }: { params: Promise<{ branchId: 
     let sorted = [...data];
     if (type === "logical") {
         sorted.sort((a, b) => {
-            const indexA = classOrder.indexOf(a.name);
-            const indexB = classOrder.indexOf(b.name);
-            if (indexA === -1 && indexB === -1) return a.name.localeCompare(b.name);
-            if (indexA === -1) return 1;
-            if (indexB === -1) return -1;
-            return indexA - indexB;
+            const diff = getClassOrder(a.name) - getClassOrder(b.name);
+            if (diff !== 0) return diff;
+            return a.name.localeCompare(b.name, "bn");
         });
     } else if (type === "new_first") {
         sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -76,14 +75,13 @@ export default function ClassListPage({ params }: { params: Promise<{ branchId: 
     if (error) {
         console.error("Classes Error:", error);
     } else if (clsData) {
-        // ৩. স্টুডেন্ট কাউন্ট আলাদাভাবে ফেচ করা (মূল ও অতিরিক্ত উভয় বিভাগের তালিকাভুক্তি সহ)
-        const { data: rawStudents } = await supabase
-            .from("students")
-            .select("*")
-            .eq("branch_id", parseInt(branchId))
-            .eq("academic_year", parseInt(year))
-            .eq("status", "active");
-        const students = await attachSecondaryEnrollments(supabase, rawStudents || []);
+        // ৩. স্টুডেন্ট কাউন্ট (বর্তমান ও প্রমোশন হওয়া পুরোনো শিক্ষাবর্ষের ইতিহাস সহ)
+        const students = await fetchStudentsForBranchYear(
+            supabase,
+            parseInt(branchId, 10),
+            parseInt(year, 10),
+            { activeOnly: true }
+        );
 
         // ৪. ডাটা মার্জ করা
         const mergedClasses = clsData.map((c: any) => {

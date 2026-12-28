@@ -1,6 +1,7 @@
 "use client";
 import { STUDENT_STATUSES, getStudentStatus } from "@/lib/studentStatus";
-import { filterAndResolveStudentsForClass, attachSecondaryEnrollments } from "@/lib/secondaryEnrollment";
+import { filterAndResolveStudentsForClass } from "@/lib/secondaryEnrollment";
+import { fetchStudentsForBranchYear } from "@/lib/academicHistory";
 
 import { useState, useEffect, use } from "react";
 import { supabase } from "@/lib/supabase/client";
@@ -31,15 +32,13 @@ export default function ClassDashboard({ params }: { params: Promise<{ branchId:
       
       if (cls) {
           setClassInfo(cls);
-          // ২. মূল ও অতিরিক্ত উভয় বিভাগের ভিত্তিতে স্টুডেন্ট আনা
-          const { data: rawStu } = await supabase
-              .from("students")
-              .select("*")
-              .eq("branch_id", parseInt(branchId))
-              .eq("academic_year", cls.academic_year);
-          
-          if (rawStu) {
-              const stu = await attachSecondaryEnrollments(supabase, rawStu);
+          // ২. মূল, অতিরিক্ত ও প্রমোশন হওয়া পুরোনো শিক্ষাবর্ষের ইতিহাস সহ স্টুডেন্ট আনা
+          const stu = await fetchStudentsForBranchYear(
+              supabase,
+              parseInt(branchId, 10),
+              Number(cls.academic_year)
+          );
+          if (stu) {
               const resolved = filterAndResolveStudentsForClass(stu, cls).sort((a, b) => {
                   const rA = parseInt((a.roll_number ?? a.roll_no) || "9999", 10);
                   const rB = parseInt((b.roll_number ?? b.roll_no) || "9999", 10);

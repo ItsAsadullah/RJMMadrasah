@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { departments, classesByDept } from "@/data/bangladesh-data";
+import { fetchBranchYearStudentCounts } from "@/lib/academicHistory";
 
 type YearStat = {
   year: number;
@@ -69,24 +70,20 @@ export default function AcademicYearPage({ params }: { params: Promise<{ branchI
       .select("academic_year")
       .eq("branch_id", branchId);
     
-    // ৩. স্টুডেন্ট ডাটা ফেচ
-    const { data: students } = await supabase
-      .from("students")
-      .select("academic_year")
-      .eq("branch_id", branchId)
-      .eq("status", "active");
-    
     if (classes) {
       const uniqueYears = Array.from(new Set(classes.map(c => Number(c.academic_year))));
+      const yearCounts = await fetchBranchYearStudentCounts(
+        supabase,
+        parseInt(branchId, 10),
+        uniqueYears
+      );
       
       const stats: YearStat[] = uniqueYears.map(year => {
         const classCount = classes.filter(c => Number(c.academic_year) === year).length;
-        const studentCount = students?.filter(s => Number(s.academic_year) === year).length || 0;
-        
         return {
           year,
           classCount,
-          studentCount
+          studentCount: yearCounts[year] || 0
         };
       });
 

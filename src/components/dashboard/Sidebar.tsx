@@ -94,6 +94,13 @@ export default function Sidebar() {
 
    useEffect(() => {
      fetchTreeData();
+     const handleClassesUpdated = () => {
+       fetchTreeData();
+     };
+     window.addEventListener("academic-classes-updated", handleClassesUpdated);
+     return () => {
+       window.removeEventListener("academic-classes-updated", handleClassesUpdated);
+     };
    }, []);
 
    const toggleBranch = (id: string) => {

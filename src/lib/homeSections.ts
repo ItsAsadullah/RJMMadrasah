@@ -77,7 +77,12 @@ export async function fetchAllHomeSections(supabaseClient: any): Promise<{
 
   const sectionMap: Record<string, HomeSectionRecord> = {};
   for (const row of data as HomeSectionRecord[]) {
-    if (row.section_key.startsWith("system_secondary_enrollments")) continue;
+    if (
+      row.section_key.startsWith("system_secondary_enrollments") ||
+      row.section_key.startsWith("system_academic_history")
+    ) {
+      continue;
+    }
     const baseKey = getBaseSectionKey(row.section_key);
     if (!sectionMap[baseKey]) {
       sectionMap[baseKey] = { ...row, section_key: baseKey };

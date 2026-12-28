@@ -256,6 +256,7 @@ export default function PromotionPage() {
 
       setAutoResults(collectedResults);
       setShowAutoConfirm(false);
+      window.dispatchEvent(new Event("academic-classes-updated"));
       alert(`সফলভাবে মোট ${totalPromoted} জন শিক্ষার্থীকে ${targetYear} সালে প্রমোশন/আপডেট করা হয়েছে!`);
       await refreshAutoPreview();
     } catch (e: any) {

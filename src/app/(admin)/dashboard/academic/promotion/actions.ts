@@ -10,6 +10,10 @@ import {
   parseRollNumber,
 } from "@/lib/secondaryEnrollment";
 import {
+  recordAcademicHistorySnapshots,
+  type AcademicHistoryEntry,
+} from "@/lib/academicHistory";
+import {
   calculatePromotionLogic,
   findMatchingHifzTargetClass,
   findMatchingNooraniTargetClass,
@@ -258,6 +262,34 @@ async function executePromotionDirect(
   if (!eligibleStudents.length) {
     throw new Error("প্রমোশনযোগ্য কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।");
   }
+
+  // Record source-year academic history snapshot BEFORE updating students
+  // so entering the old year (e.g. 2026) always preserves their original class, dept & roll.
+  const nowIso = new Date().toISOString();
+  const historyEntries: AcademicHistoryEntry[] = eligibleStudents.map((s, idx) => {
+    const prev = snapshotMap.get(s.id);
+    const nextRoll = isHifzYearOnly
+      ? prev.roll_number || prev.roll_no || null
+      : String(s.new_roll || idx + 1);
+    return {
+      student_uuid: s.id,
+      student_id: prev.student_id || s.student_id,
+      branch_id: fromClass.branch_id,
+      academic_year: Number(prev.academic_year || fromClass.academic_year),
+      class_name: prev.class_name || fromClass.name,
+      department: prev.department ?? fromClass.department ?? null,
+      roll_no: prev.roll_no ?? null,
+      roll_number: prev.roll_number ?? prev.roll_no ?? null,
+      promoted_to_year: academicYear,
+      promoted_to_class: isHifzYearOnly ? prev.class_name : toClass.name,
+      promoted_to_department: isHifzYearOnly
+        ? prev.department ?? fromClass.department ?? null
+        : toClass.department || prev.department || null,
+      promoted_to_roll: nextRoll,
+      promoted_at: nowIso,
+    };
+  });
+  await recordAcademicHistorySnapshots(supabase, historyEntries);
 
   if (isHifzYearOnly) {
     // Single atomic bulk UPDATE for Hifz year-only rollover (super fast, no timeout)
@@ -841,6 +873,27 @@ export async function promoteDepartmentAuto(
         }
         rpcMissing = true;
       } else {
+        const nowIso = new Date().toISOString();
+        await recordAcademicHistorySnapshots(
+          supabase,
+          orderedStudents.map((s) => ({
+            student_uuid: s.id,
+            student_id: s.student_id,
+            branch_id: parseInt(branchId, 10),
+            academic_year: fromYear,
+            class_name: sourceClass.name,
+            department: sourceClass.department ?? null,
+            roll_no: s.roll_no ?? null,
+            roll_number: s.roll_no ?? null,
+            promoted_to_year: targetYear,
+            promoted_to_class: isHifzClass ? sourceClass.name : targetClass!.name,
+            promoted_to_department: isHifzClass
+              ? sourceClass.department ?? null
+              : targetClass!.department ?? null,
+            promoted_to_roll: s.new_roll ? String(s.new_roll) : s.roll_no ?? null,
+            promoted_at: nowIso,
+          }))
+        );
         totalPromoted += promotedCount;
         results.push({
           fromClassName: sourceClass.name,
