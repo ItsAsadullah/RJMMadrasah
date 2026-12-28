@@ -1,4 +1,104 @@
 
+import { getClassOrder } from "@/lib/classOrder";
+import {
+  departmentsMatch,
+  isHifzDepartment,
+  normalizeAcademicText,
+} from "@/lib/secondaryEnrollment";
+
+export { isHifzDepartment };
+
+export const NOORANI_TARGET_DEPARTMENT_DEFAULT = "নূরানী ও মক্তব বিভাগ";
+
+/**
+ * Returns true if the department belongs to the Noorani / Maktab family
+ * and is NOT a Hifz department.
+ */
+export function isNooraniDepartment(department?: string | null): boolean {
+  if (!department || isHifzDepartment(department)) return false;
+  const norm = normalizeAcademicText(department).toLowerCase();
+  return (
+    norm.includes("নূরানী") ||
+    norm.includes("নুরানী") ||
+    norm.includes("মক্তব") ||
+    norm.includes("noorani") ||
+    norm.includes("maktab")
+  );
+}
+
+/**
+ * Standard Noorani class progression ladder.
+ * শিশু → প্রথম শ্রেণি → দ্বিতীয় শ্রেণি → তৃতীয় শ্রেণি → চতুর্থ শ্রেণি → পঞ্চম শ্রেণি
+ * Note: Uses the same spelling as `src/data/bangladesh-data.ts`.
+ */
+export function getNextNooraniClassName(className: string): string | null {
+  const order = getClassOrder(normalizeAcademicText(className));
+  switch (order) {
+    case 0: // শিশু / নার্সারি
+    case 1: // কেজি
+      return "প্রথম শ্রেণি";
+    case 2: // প্রথম
+      return "দ্বিতীয় শ্রেণি";
+    case 3: // দ্বিতীয়
+      return "তৃতীয় শ্রেণি";
+    case 4: // তৃতীয়
+      return "চতুর্থ শ্রেণি";
+    case 5: // চতুর্থ
+      return "পঞ্চম শ্রেণি";
+    default:
+      return null;
+  }
+}
+
+export function sortAcademicClassesByOrder<
+  T extends { name: string; department?: string | null }
+>(classes: T[]): T[] {
+  return [...classes].sort((a, b) => {
+    const orderDiff =
+      getClassOrder(normalizeAcademicText(a.name)) -
+      getClassOrder(normalizeAcademicText(b.name));
+    if (orderDiff !== 0) return orderDiff;
+    return normalizeAcademicText(a.name).localeCompare(
+      normalizeAcademicText(b.name),
+      "bn"
+    );
+  });
+}
+
+/**
+ * Finds the matching target class for the next Noorani grade in `targetClasses`.
+ */
+export function findMatchingNooraniTargetClass<
+  T extends { id: string; name: string; department?: string | null }
+>(targetClasses: T[], desiredName: string, preferredDept?: string | null): T | null {
+  const targetOrder = getClassOrder(normalizeAcademicText(desiredName));
+  const normDesired = normalizeAcademicText(desiredName);
+
+  const exactMatch = targetClasses.find(
+    (cls) =>
+      !isHifzDepartment(cls.department) &&
+      normalizeAcademicText(cls.name) === normDesired &&
+      (!preferredDept || departmentsMatch(cls.department, preferredDept))
+  );
+  if (exactMatch) return exactMatch;
+
+  const orderMatch = targetClasses.find(
+    (cls) =>
+      !isHifzDepartment(cls.department) &&
+      isNooraniDepartment(cls.department) &&
+      getClassOrder(normalizeAcademicText(cls.name)) === targetOrder
+  );
+  if (orderMatch) return orderMatch;
+
+  return (
+    targetClasses.find(
+      (cls) =>
+        !isHifzDepartment(cls.department) &&
+        getClassOrder(normalizeAcademicText(cls.name)) === targetOrder
+    ) || null
+  );
+}
+
 export type PromotionStudent = {
   id: string; // student uuid
   student_id: string; // text id
