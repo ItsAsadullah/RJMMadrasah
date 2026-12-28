@@ -259,57 +259,75 @@ async function executePromotionDirect(
     throw new Error("প্রমোশনযোগ্য কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।");
   }
 
-  const updatedSnapshots: any[] = [];
-  try {
-    for (let i = 0; i < eligibleStudents.length; i++) {
-      const s = eligibleStudents[i];
-      const prev = snapshotMap.get(s.id);
+  if (isHifzYearOnly) {
+    // Single atomic bulk UPDATE for Hifz year-only rollover (super fast, no timeout)
+    const eligibleIds = eligibleStudents.map((s) => s.id);
+    const { error: bulkErr } = await supabase
+      .from("students")
+      .update({ academic_year: academicYear })
+      .in("id", eligibleIds);
 
-      const updateFields = isHifzYearOnly
-        ? {
-            // Hifz: ONLY update academic_year; preserve class_name, department, and roll!
-            academic_year: academicYear,
-          }
-        : {
-            class_name: toClass.name,
-            department: toClass.department || prev.department,
-            academic_year: academicYear,
-            roll_no: String(s.new_roll || i + 1),
-            roll_number: String(s.new_roll || i + 1),
-          };
+    if (bulkErr) {
+      throw new Error(`হিফজ শিক্ষার্থীদের শিক্ষাবর্ষ আপডেট ব্যর্থ: ${bulkErr.message}`);
+    }
+  } else {
+    // Parallel chunked updates for Noorani/standard classes (fast & safe rollback)
+    const CHUNK_SIZE = 12;
+    const updatedSnapshots: any[] = [];
+    try {
+      for (let start = 0; start < eligibleStudents.length; start += CHUNK_SIZE) {
+        const slice = eligibleStudents.slice(start, start + CHUNK_SIZE);
+        const chunkResults = await Promise.all(
+          slice.map(async (s, offset) => {
+            const idx = start + offset;
+            const prev = snapshotMap.get(s.id);
+            const nextRoll = String(s.new_roll || idx + 1);
 
-      const { error: updErr } = await supabase
-        .from("students")
-        .update(updateFields)
-        .eq("id", s.id);
+            const { error: updErr } = await supabase
+              .from("students")
+              .update({
+                class_name: toClass.name,
+                department: toClass.department || prev.department,
+                academic_year: academicYear,
+                roll_no: nextRoll,
+                roll_number: nextRoll,
+              })
+              .eq("id", s.id);
 
-      if (updErr) {
-        throw new Error(
-          `শিক্ষার্থী ${s.student_id || s.name_bn || s.name_en} আপডেট ব্যর্থ: ${updErr.message}`
+            return { prev, s, error: updErr };
+          })
+        );
+
+        for (const res of chunkResults) {
+          if (!res.error) updatedSnapshots.push(res.prev);
+        }
+        const firstErr = chunkResults.find((res) => res.error);
+        if (firstErr?.error) {
+          throw new Error(
+            `শিক্ষার্থী ${firstErr.s.student_id || firstErr.s.name_bn || firstErr.s.name_en} আপডেট ব্যর্থ: ${firstErr.error.message}`
+          );
+        }
+      }
+    } catch (err) {
+      // Rollback every student already updated in this batch
+      if (updatedSnapshots.length > 0) {
+        await Promise.all(
+          updatedSnapshots.map((prev) =>
+            supabase
+              .from("students")
+              .update({
+                class_name: prev.class_name,
+                department: prev.department,
+                academic_year: prev.academic_year,
+                roll_no: prev.roll_no,
+                roll_number: prev.roll_number,
+              })
+              .eq("id", prev.id)
+          )
         );
       }
-
-      updatedSnapshots.push(prev);
+      throw err;
     }
-  } catch (err) {
-    // Rollback every student already updated in this batch
-    if (updatedSnapshots.length > 0) {
-      await Promise.all(
-        updatedSnapshots.map((prev) =>
-          supabase
-            .from("students")
-            .update({
-              class_name: prev.class_name,
-              department: prev.department,
-              academic_year: prev.academic_year,
-              roll_no: prev.roll_no,
-              roll_number: prev.roll_number,
-            })
-            .eq("id", prev.id)
-        )
-      );
-    }
-    throw err;
   }
 
   // Record promotion log (non-destructive if `exam_id` has a NOT NULL constraint in live DB)
@@ -670,6 +688,7 @@ export async function promoteDepartmentAuto(
   const allFromStudents = studentsRes.data || [];
   const results: AutoPromotionResultItem[] = [];
   let totalPromoted = 0;
+  let rpcMissing = false;
 
   for (const sourceClass of selectedClasses) {
     const isHifzClass = isHifzDepartment(sourceClass.department);
@@ -798,39 +817,53 @@ export async function promoteDepartmentAuto(
       }
     }
 
-    const { error: rpcErr } = await supabase.rpc("promote_students_atomic", {
-      payload: {
-        from_class_id: sourceClass.id,
-        to_class_id: targetClass.id,
-        exam_id: examId || null,
-        academic_year: targetYear,
-        year_only: isHifzClass,
-        total_students: orderedStudents.length,
-        students: orderedStudents,
-      },
-    });
-
     let promotedCount = orderedStudents.length;
     let warning: string | undefined;
 
-    if (rpcErr) {
-      if (!isMissingPromoteRpcError(rpcErr)) {
-        throw new Error(
-          `${sourceClass.name} → ${targetClass.name} প্রমোশন ব্যর্থ: ${rpcErr.message}`
-        );
-      }
-      const directRes = await executePromotionDirect(supabase, {
-        fromClassId: sourceClass.id,
-        toClassId: targetClass.id,
-        examId: examId || null,
-        academicYear: targetYear,
-        totalStudents: orderedStudents.length,
-        students: orderedStudents,
-        yearOnly: isHifzClass,
+    if (!rpcMissing) {
+      const { error: rpcErr } = await supabase.rpc("promote_students_atomic", {
+        payload: {
+          from_class_id: sourceClass.id,
+          to_class_id: targetClass.id,
+          exam_id: examId || null,
+          academic_year: targetYear,
+          year_only: isHifzClass,
+          total_students: orderedStudents.length,
+          students: orderedStudents,
+        },
       });
-      promotedCount = directRes.promotedCount;
-      warning = directRes.warning;
+
+      if (rpcErr) {
+        if (!isMissingPromoteRpcError(rpcErr)) {
+          throw new Error(
+            `${sourceClass.name} → ${targetClass.name} প্রমোশন ব্যর্থ: ${rpcErr.message}`
+          );
+        }
+        rpcMissing = true;
+      } else {
+        totalPromoted += promotedCount;
+        results.push({
+          fromClassName: sourceClass.name,
+          toClassName: targetClass.name,
+          promotedCount,
+          createdTargetClass,
+          yearOnly: isHifzClass,
+        });
+        continue;
+      }
     }
+
+    const directRes = await executePromotionDirect(supabase, {
+      fromClassId: sourceClass.id,
+      toClassId: targetClass.id,
+      examId: examId || null,
+      academicYear: targetYear,
+      totalStudents: orderedStudents.length,
+      students: orderedStudents,
+      yearOnly: isHifzClass,
+    });
+    promotedCount = directRes.promotedCount;
+    warning = directRes.warning;
 
     totalPromoted += promotedCount;
     results.push({

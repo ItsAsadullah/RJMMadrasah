@@ -73,6 +73,7 @@ export default function PromotionPage() {
   const [selectedAutoClassIds, setSelectedAutoClassIds] = useState<string[]>([]);
   const [showAutoConfirm, setShowAutoConfirm] = useState(false);
   const [autoResults, setAutoResults] = useState<AutoPromotionResultItem[] | null>(null);
+  const [autoProgressText, setAutoProgressText] = useState<string>('');
 
   // Single-class promotion state
   const [loading, setLoading] = useState(false);
@@ -216,27 +217,59 @@ export default function PromotionPage() {
 
   const handleRunAutoPromotion = async () => {
     if (!selectedBranch || !selectedAutoRows.length) {
-      alert("অন্তত একটি প্রমোশনযোগ্য নূরানী শ্রেণি নির্বাচন করুন।");
+      alert("অন্তত একটি প্রমোশনযোগ্য শ্রেণি নির্বাচন করুন।");
       return;
     }
 
+    // Order: Noorani highest -> lowest first, then Hifz (prevents double-promotion and Vercel timeouts)
+    const orderedRows = [
+      ...selectedAutoRows.filter((r) => r.category === 'noorani').reverse(),
+      ...selectedAutoRows.filter((r) => r.category === 'hifz'),
+    ];
+
     setAutoProcessing(true);
+    setAutoProgressText('');
+    const collectedResults: AutoPromotionResultItem[] = [];
+    let totalPromoted = 0;
+
     try {
-      const res = await promoteDepartmentAuto(
-        selectedBranch,
-        parseInt(academicYear, 10),
-        parseInt(targetYear, 10),
-        selectedAutoRows.map((r) => r.fromClassId),
-        autoExamId !== 'none' ? autoExamId : null
-      );
-      setAutoResults(res.results);
+      const fromY = parseInt(academicYear, 10);
+      const toY = parseInt(targetYear, 10);
+      const chosenExam = autoExamId !== 'none' ? autoExamId : null;
+
+      for (let i = 0; i < orderedRows.length; i++) {
+        const row = orderedRows[i];
+        setAutoProgressText(
+          `প্রসেস হচ্ছে (${i + 1}/${orderedRows.length}): ${row.fromClassName} → ${row.targetClassName} (${row.studentCount} জন)...`
+        );
+
+        const res = await promoteDepartmentAuto(
+          selectedBranch,
+          fromY,
+          toY,
+          [row.fromClassId],
+          chosenExam
+        );
+        collectedResults.push(...res.results);
+        totalPromoted += res.totalPromoted;
+      }
+
+      setAutoResults(collectedResults);
       setShowAutoConfirm(false);
-      alert(res.message);
+      alert(`সফলভাবে মোট ${totalPromoted} জন শিক্ষার্থীকে ${targetYear} সালে প্রমোশন/আপডেট করা হয়েছে!`);
       await refreshAutoPreview();
     } catch (e: any) {
       console.error(e);
-      alert("প্রমোশন ব্যর্থ হয়েছে: " + (e?.message || "Unknown error"));
+      if (collectedResults.length > 0) {
+        setAutoResults(collectedResults);
+      }
+      alert(
+        `প্রমোশন আংশিক বা সম্পূর্ণ ব্যর্থ হয়েছে (${totalPromoted} জন সম্পন্ন): ` +
+          (e?.message || "Unknown error")
+      );
+      await refreshAutoPreview();
     } finally {
+      setAutoProgressText('');
       setAutoProcessing(false);
     }
   };
@@ -801,8 +834,14 @@ export default function PromotionPage() {
                           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                           এই পদক্ষেপটি স্থায়ীভাবে শিক্ষার্থীদের শ্রেণি ও শিক্ষাবর্ষ আপডেট করবে।
                         </div>
+                        {autoProgressText && (
+                          <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-md text-sm font-medium">
+                            <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+                            {autoProgressText}
+                          </div>
+                        )}
                         <DialogFooter>
-                          <Button variant="outline" onClick={() => setShowAutoConfirm(false)}>
+                          <Button variant="outline" disabled={autoProcessing} onClick={() => setShowAutoConfirm(false)}>
                             বাতিল
                           </Button>
                           <Button
