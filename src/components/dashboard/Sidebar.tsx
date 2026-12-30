@@ -331,7 +331,7 @@ export default function Sidebar() {
                    <FileText className="w-4 h-4" /> পরীক্ষা ব্যবস্থাপনা
                 </Link>
 
-                <Link href="/dashboard/results" className={cn("flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors", pathname.includes("/dashboard/results") ? "bg-green-50 text-green-700" : "text-gray-600 hover:bg-gray-50")}>
+                <Link href="/dashboard/academic/calendar" className={cn("flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors", pathname.includes("/dashboard/academic/calendar") ? "bg-green-50 text-green-700" : "text-gray-600 hover:bg-gray-50")}><span>একাডেমিক ক্যালেন্ডার</span></Link><Link href="/dashboard/results" className={cn("flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors", pathname.includes("/dashboard/results") ? "bg-green-50 text-green-700" : "text-gray-600 hover:bg-gray-50")}>
                    <Award className="w-4 h-4" /> ফলাফল প্রকাশ
                 </Link>
                 

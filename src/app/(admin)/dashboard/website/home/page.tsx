@@ -160,7 +160,7 @@ function SectionForm({
             <Input
               value={formData.subtitle || ""}
               onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-              placeholder="উদাঃ চেয়ারম্যান"
+              placeholder="যেমন: চেয়ারম্যান"
             />
           </div>
         )}
@@ -494,11 +494,11 @@ function QuotesForm({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-green-700">সূরা</label>
-                  <Input placeholder="উদাঃ সূরা বাকারা" value={editForm.surah || ""} onChange={(e) => setEditForm((p) => ({ ...p, surah: e.target.value }))} />
+                  <Input placeholder="যেমন: সূরা বাকারা" value={editForm.surah || ""} onChange={(e) => setEditForm((p) => ({ ...p, surah: e.target.value }))} />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-green-700">আয়াত নং</label>
-                  <Input placeholder="উদাঃ ২০১" value={editForm.ayah || ""} onChange={(e) => setEditForm((p) => ({ ...p, ayah: e.target.value }))} />
+                  <Input placeholder="যেমন: ২০১" value={editForm.ayah || ""} onChange={(e) => setEditForm((p) => ({ ...p, ayah: e.target.value }))} />
                 </div>
               </div>
               <div className="space-y-1">
@@ -517,11 +517,11 @@ function QuotesForm({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-blue-700">হাদিস গ্রন্থ</label>
-                  <Input placeholder="উদাঃ সহীহ বুখারী" value={editForm.book || ""} onChange={(e) => setEditForm((p) => ({ ...p, book: e.target.value }))} />
+                  <Input placeholder="যেমন: সহীহ বুখারী" value={editForm.book || ""} onChange={(e) => setEditForm((p) => ({ ...p, book: e.target.value }))} />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-blue-700">হাদিস নং</label>
-                  <Input placeholder="উদাঃ ১" value={editForm.number || ""} onChange={(e) => setEditForm((p) => ({ ...p, number: e.target.value }))} />
+                  <Input placeholder="যেমন: ১" value={editForm.number || ""} onChange={(e) => setEditForm((p) => ({ ...p, number: e.target.value }))} />
                 </div>
               </div>
               <div className="space-y-1">
@@ -543,7 +543,7 @@ function QuotesForm({
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold text-gray-600">উৎস / উক্তিকারী</label>
-                <Input placeholder="উদাঃ আল্লামা ইকবাল" value={editForm.source || ""} onChange={(e) => setEditForm((p) => ({ ...p, source: e.target.value }))} />
+                <Input placeholder="যেমন: আল্লামা ইকবাল" value={editForm.source || ""} onChange={(e) => setEditForm((p) => ({ ...p, source: e.target.value }))} />
               </div>
             </div>
           )}
@@ -729,7 +729,7 @@ export default function HomeContentManagement() {
             <User className="w-4 h-4 mr-2" /> চেয়ারম্যান
           </TabsTrigger>
           <TabsTrigger value="quotes">
-            <BookOpen className="w-4 h-4 mr-2" /> বানী
+            <BookOpen className="w-4 h-4 mr-2" /> বাণী
           </TabsTrigger>
           <TabsTrigger value="about">
             <Info className="w-4 h-4 mr-2" /> সম্পর্কে

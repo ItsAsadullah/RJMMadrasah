@@ -36,7 +36,7 @@ const fallback: ContactSettings = {
   branch2_map_url: "https://maps.google.com/maps?q=Chanduali%20Bazar%2C%20Jhenaidah&t=&z=15&ie=UTF8&iwloc=&output=embed",
   phone1: "+৮৮০ ১৭১২-৩৪৫৬৭৮",
   phone2: "+৮৮০ ১৮৯০-১২৩৪৫৬",
-  email1: "info@rahimajannat.edu.bd",
+  email1: "",
   email2: "admin@rahimajannat.edu.bd",
   facebook_url: "#",
   website_url: "#",

@@ -304,7 +304,7 @@ export default function AcademicSettings() {
                       <Building className="w-5 h-5 text-blue-600"/> {editingBranch ? "শাখা তথ্য হালনাগাদ করুন" : "নতুন শাখা যুক্ত করুন"}
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                      <div className="space-y-1"><label className="text-sm font-medium">শাখার নাম</label><Input value={newBranch.name} onChange={e => setNewBranch({...newBranch, name: e.target.value})} placeholder="উদাঃ হলিধানী শাখা"/></div>
+                      <div className="space-y-1"><label className="text-sm font-medium">শাখার নাম</label><Input value={newBranch.name} onChange={e => setNewBranch({...newBranch, name: e.target.value})} placeholder="যেমন: হলিধানী শাখা"/></div>
                       <div className="space-y-1"><label className="text-sm font-medium">ঠিকানা</label><Input value={newBranch.address} onChange={e => setNewBranch({...newBranch, address: e.target.value})} placeholder="ঠিকানা"/></div>
                       <div className="space-y-1"><label className="text-sm font-medium">ফোন</label><Input value={newBranch.phone} onChange={e => setNewBranch({...newBranch, phone: e.target.value})} placeholder="ফোন নম্বর"/></div>
                       <div className="flex gap-2">
@@ -362,7 +362,7 @@ export default function AcademicSettings() {
                               {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                           </select>
                       </div>
-                      <div className="space-y-1"><label className="text-sm font-medium">বিভাগের নাম</label><Input value={newDept.name} onChange={e => setNewDept({...newDept, name: e.target.value})} placeholder="উদাঃ জেনারেল / হিফজ"/></div>
+                      <div className="space-y-1"><label className="text-sm font-medium">বিভাগের নাম</label><Input value={newDept.name} onChange={e => setNewDept({...newDept, name: e.target.value})} placeholder="যেমন: জেনারেল / হিফজ"/></div>
                       <div className="flex gap-2">
                           {editingDept && (
                               <Button variant="outline" onClick={() => { setEditingDept(null); setNewDept({ name: "", branch_id: "", is_active: true }); }} className="text-gray-500">
@@ -428,7 +428,7 @@ export default function AcademicSettings() {
                               {departments.filter(d => d.branch_id == newClass.branch_id).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                           </select>
                       </div>
-                      <div className="space-y-1"><label className="text-sm font-medium">শ্রেণির নাম</label><Input value={newClass.name} onChange={e => setNewClass({...newClass, name: e.target.value})} placeholder="উদাঃ প্রথম শ্রেণি"/></div>
+                      <div className="space-y-1"><label className="text-sm font-medium">শ্রেণির নাম</label><Input value={newClass.name} onChange={e => setNewClass({...newClass, name: e.target.value})} placeholder="যেমন: প্রথম শ্রেণি"/></div>
                       <div className="space-y-1"><label className="text-sm font-medium">শিক্ষাবর্ষ</label><Input type="number" value={newClass.academic_year} onChange={e => setNewClass({...newClass, academic_year: e.target.value})} /></div>
                       <div className="space-y-1 flex flex-col justify-center">
                           <label className="text-sm font-medium mb-2">আবাসিক সুবিধা?</label>

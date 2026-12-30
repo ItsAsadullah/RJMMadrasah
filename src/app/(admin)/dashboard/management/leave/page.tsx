@@ -115,7 +115,7 @@ export default function LeaveManagementPage() {
     switch(status) {
       case 'approved': return <Badge className="bg-green-600">অনুমোদিত</Badge>;
       case 'rejected': return <Badge className="bg-red-600">বাতিল</Badge>;
-      default: return <Badge className="bg-yellow-500 text-black">অপেক্ষমান</Badge>;
+      default: return <Badge className="bg-yellow-500 text-black">অপেক্ষমাণ</Badge>;
     }
   };
 
@@ -143,7 +143,7 @@ export default function LeaveManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">সকল আবেদন</SelectItem>
-            <SelectItem value="pending">অপেক্ষমান (Pending)</SelectItem>
+            <SelectItem value="pending">অপেক্ষমাণ (Pending)</SelectItem>
             <SelectItem value="approved">অনুমোদিত (Approved)</SelectItem>
             <SelectItem value="rejected">বাতিল (Rejected)</SelectItem>
           </SelectContent>

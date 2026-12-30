@@ -144,13 +144,16 @@ export default function ResultManagement() {
         if (isNaN(numMark)) return null;
 
         // গ্রেড ক্যালকুলেশন
+        const full = subObj.full_marks || 100;
+        if (numMark < 0 || numMark > full) return null;
+        const pct = numMark * 100 / full;
+        const passMark = subObj.pass_marks ?? full * 0.33;
         let grade = 'F';
-        if (numMark >= 80) grade = 'A+';
-        else if (numMark >= 70) grade = 'A';
-        else if (numMark >= 60) grade = 'A-';
-        else if (numMark >= 50) grade = 'B';
-        else if (numMark >= 40) grade = 'C';
-        else if (numMark >= 33) grade = 'D';
+        if (numMark >= passMark) {
+          if (pct >= 80) grade = 'A+'; else if (pct >= 70) grade = 'A';
+          else if (pct >= 60) grade = 'A-'; else if (pct >= 50) grade = 'B';
+          else if (pct >= 40) grade = 'C'; else grade = 'D';
+        }
 
         return {
             student_id: studentId,
@@ -175,11 +178,14 @@ export default function ResultManagement() {
     // অথবা আপনি চাইলে upsert ব্যবহার করতে পারেন যদি student_id + exam + subject ইউনিক হয়
     
     // এখানে আমরা সিম্পল ইনসার্ট ব্যবহার করছি, কিন্তু ডুপ্লিকেট এড়াতে আগে ক্লিন করছি
-    await supabase.from("results").delete()
+    const studentIds = (resultsToInsert as any[]).map(r => r.student_id);
+    const { error: delError } = await supabase.from("results").delete()
         .eq("exam_name", examObj.title)
         .eq("class_name", clsObj.name)
         .eq("subject_name", subObj.name)
-        .eq("year", parseInt(selectedYear));
+        .eq("year", parseInt(selectedYear))
+        .in("student_id", studentIds);
+    if (delError) { alert("সেভ করা যায়নি! " + delError.message); setLoading(false); return; }
 
     const { error } = await supabase.from("results").insert(resultsToInsert);
 
@@ -253,7 +259,7 @@ export default function ResultManagement() {
               onChange={(e) => setSelectedExam(e.target.value)}
             >
               <option value="">সিলেক্ট করুন</option>
-              {exams.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {exams.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
           </div>
 

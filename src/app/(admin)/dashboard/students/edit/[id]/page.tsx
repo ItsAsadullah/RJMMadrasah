@@ -423,8 +423,6 @@ export default function AdminStudentEdit() {
         ctx.fillStyle = "#f3f4f6"; ctx.fillRect(350, 100, 220, 120);
         ctx.fillStyle = "#166534"; ctx.font = "bold 14px Arial"; ctx.fillText("USER ID", 370, 130);
         ctx.font = "bold 36px Courier New"; ctx.fillText(generatedID, 370, 170);
-        ctx.fillStyle = "#000000"; ctx.font = "14px Arial"; ctx.fillText("PASS:", 370, 200);
-        ctx.font = "bold 18px Arial"; ctx.fillText(`01${formData.guardian_mobile}`, 430, 200);
         const link = document.createElement('a'); link.download = `ID_${studentIdForDisplay}.jpg`; link.href = canvas.toDataURL("image/jpeg"); link.click();
     }
   };
@@ -476,11 +474,11 @@ export default function AdminStudentEdit() {
         roll_number: formData.roll_number || null,
         branch_id: parseInt(formData.branch_id),
         academic_year: parseInt(formData.academic_year),
-        father_alive: formData.father_alive === "yes",
-        mother_alive: formData.mother_alive === "yes",
-        father_mobile: formData.father_mobile ? "01" + formData.father_mobile : "",
-        mother_mobile: formData.mother_mobile ? "01" + formData.mother_mobile : "",
-        guardian_mobile: formData.guardian_mobile ? "01" + formData.guardian_mobile : "",
+        father_alive: formData.father_alive === "yes" || (formData.father_alive as any) === true,
+        mother_alive: formData.mother_alive === "yes" || (formData.mother_alive as any) === true,
+        father_mobile: formData.father_mobile ? (String(formData.father_mobile).startsWith("01") ? String(formData.father_mobile) : "01" + formData.father_mobile) : "",
+        mother_mobile: formData.mother_mobile ? (String(formData.mother_mobile).startsWith("01") ? String(formData.mother_mobile) : "01" + formData.mother_mobile) : "",
+        guardian_mobile: formData.guardian_mobile ? (String(formData.guardian_mobile).startsWith("01") ? String(formData.guardian_mobile) : "01" + formData.guardian_mobile) : "",
       });
       
       // এরর হ্যান্ডলিং (Database Constraint Error Check)
@@ -749,7 +747,7 @@ return (
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-               <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="উদাঃ আয়েশা সিদ্দিকা" />
+               <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="যেমন: আয়েশা সিদ্দিকা" />
                <InputGroup label="Name (English)" name="name_en" value={formData.name_en} onChange={handleChange} placeholder="e.g. Ayesha Siddika" />
                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
                  <InputGroup label="জন্ম সনদ (১৭ ডিজিট)" name="birth_reg_no" value={formData.birth_reg_no} onChange={handleChange} onBlur={checkDuplicateStudent} error={errors.birth_reg_no} required placeholder="জন্ম সনদ নম্বর দিন" />

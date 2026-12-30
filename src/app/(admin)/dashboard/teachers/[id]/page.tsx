@@ -371,7 +371,7 @@ export default function TeacherProfilePage({ params }: { params: Promise<{ id: s
                         </div>
                         <div className="space-y-1.5">
                             <label className="text-xs font-bold text-gray-600">নোট (কীসের বোনাস/ভাতা)</label>
-                            <Input value={bonusForm.note} onChange={e => setBonusForm({...bonusForm, note: e.target.value})} placeholder="উদাঃ ঈদের বোনাস..." className="h-10" />
+                            <Input value={bonusForm.note} onChange={e => setBonusForm({...bonusForm, note: e.target.value})} placeholder="যেমন: ঈদের বোনাস..." className="h-10" />
                         </div>
                     </div>
                     <DialogFooter>

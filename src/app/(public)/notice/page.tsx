@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -299,7 +300,7 @@ export default function PublicNoticePage() {
                     {/* HTML কন্টেন্টের প্রিভিউ */}
                     <div 
                       className="text-gray-500 text-sm line-clamp-3 mb-4 flex-grow leading-relaxed"
-                      dangerouslySetInnerHTML={{ __html: notice.content }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(notice.content) }}
                     />
 
                     {/* Bottom action row */}

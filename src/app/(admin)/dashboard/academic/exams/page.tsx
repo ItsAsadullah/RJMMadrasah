@@ -29,7 +29,7 @@ export default function ExamListPage() {
       branch_id: "",
       start_date: "",
       end_date: "",
-      status: "upcoming"
+      status: "upcoming", exam_fee: ""
     });
 
     async function fetchData() {
@@ -57,7 +57,7 @@ export default function ExamListPage() {
           branch_id: formData.branch_id,
           start_date: formData.start_date || null,
           end_date: formData.end_date || null,
-          status: formData.status
+          status: formData.status, exam_fee: formData.exam_fee === "" ? null : Number(formData.exam_fee)
       };
 
       let error;
@@ -98,13 +98,13 @@ export default function ExamListPage() {
             branch_id: exam.branch_id,
             start_date: exam.start_date || "",
             end_date: exam.end_date || "",
-            status: exam.status
+            status: exam.status, exam_fee: exam.exam_fee ?? ""
         });
         setIsOpen(true);
     };
 
     const resetForm = () => {
-        setFormData({ id: "", title: "", academic_year: new Date().getFullYear(), branch_id: "", start_date: "", end_date: "", status: "upcoming" });
+        setFormData({ id: "", title: "", academic_year: new Date().getFullYear(), branch_id: "", start_date: "", end_date: "", status: "upcoming", exam_fee: "" });
     };
 
     return (
@@ -137,7 +137,7 @@ export default function ExamListPage() {
                               <Calendar className="w-5 h-5" />
                           </div>
                           <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${exam.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                              {exam.status === 'upcoming' ? 'আসন্ন' : exam.status === 'published' ? 'প্রকাশিত' : 'চলমান'}
+                              {exam.status === 'upcoming' ? 'আসন্ন' : exam.status === 'published' ? 'প্রকাশিত' : exam.status === 'completed' ? 'সম্পন্ন' : 'চলমান'}
                           </span>
                       </div>
                       <h3 className="text-base md:text-xl font-bold text-gray-800 mb-1">{exam.title}</h3>
@@ -167,7 +167,7 @@ export default function ExamListPage() {
               <form onSubmit={handleSave} className="space-y-4 py-2">
                   <div className="space-y-1">
                       <label className="text-xs font-bold text-gray-500">পরীক্ষার নাম</label>
-                      <Input placeholder="উদাঃ বার্ষিক পরীক্ষা ২০২৬" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
+                      <Input placeholder="যেমন: বার্ষিক পরীক্ষা ২০২৬" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
@@ -186,6 +186,7 @@ export default function ExamListPage() {
                       <div className="space-y-1"><label className="text-xs font-bold text-gray-500">শুরু</label><Input type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} /></div>
                       <div className="space-y-1"><label className="text-xs font-bold text-gray-500">শেষ</label><Input type="date" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} /></div>
                   </div>
+                  <div className="space-y-1"><label className="text-xs font-bold text-gray-500">পরীক্ষার ফি (৳) — ক্লাস অনুযায়ী: শিশু ১২০, প্রথম ১৩০, দ্বিতীয় ১৩০, তৃতীয় ১৪০, হেফজ ১৫০</label><Input type="number" min="0" value={formData.exam_fee} onChange={e=>setFormData({...formData,exam_fee:e.target.value})} placeholder="ফি লিখুন" /></div>
                   <div className="space-y-1">
                       <label className="text-xs font-bold text-gray-500">স্ট্যাটাস</label>
                       <select className="w-full border rounded h-10 px-3 text-sm bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>

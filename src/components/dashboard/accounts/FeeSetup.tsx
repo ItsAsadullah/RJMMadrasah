@@ -695,7 +695,7 @@ export default function FeeSetup() {
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold text-gray-600">পরিমাণ (৳) *</label>
-                                    <Input type="number" className="h-10" placeholder="0" value={structureForm.amount} onChange={e => setStructureForm({ ...structureForm, amount: e.target.value })} />
+                                    <Input type="number" min="0" className="h-10" placeholder="0" value={structureForm.amount} onChange={e => setStructureForm({ ...structureForm, amount: e.target.value })} />
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold text-gray-600">ফ্রিকোয়েন্সি</label>
@@ -1031,7 +1031,7 @@ export default function FeeSetup() {
                                 )}
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-bold text-gray-700">নতুন পরিমাণ (৳)</label>
-                                    <Input type="number" placeholder="0" value={editBatchAmount} onChange={e => setEditBatchAmount(e.target.value)} />
+                                    <Input type="number" min="0" placeholder="0" value={editBatchAmount} onChange={e => setEditBatchAmount(e.target.value)} />
                                 </div>
                             </div>
                             <DialogFooter className="mt-4">

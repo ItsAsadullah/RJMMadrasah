@@ -487,8 +487,6 @@ export default function AdminStudentAdd() {
         ctx.fillStyle = "#f3f4f6"; ctx.fillRect(350, 100, 220, 120);
         ctx.fillStyle = "#166534"; ctx.font = "bold 14px Arial"; ctx.fillText("USER ID", 370, 130);
         ctx.font = "bold 36px Courier New"; ctx.fillText(generatedID, 370, 170);
-        ctx.fillStyle = "#000000"; ctx.font = "14px Arial"; ctx.fillText("PASS:", 370, 200);
-        ctx.font = "bold 18px Arial"; ctx.fillText(`01${formData.guardian_mobile}`, 430, 200);
         const link = document.createElement('a'); link.download = `ID_${generatedID}.jpg`; link.href = canvas.toDataURL("image/jpeg"); link.click();
     }
   };
@@ -798,7 +796,7 @@ export default function AdminStudentAdd() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-               <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="উদাঃ আয়েশা সিদ্দিকা" />
+               <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="যেমন: আয়েশা সিদ্দিকা" />
                <InputGroup label="Name (English)" name="name_en" value={formData.name_en} onChange={handleChange} placeholder="e.g. Ayesha Siddika" />
                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
                  <InputGroup label="জন্ম সনদ (১৭ ডিজিট)" name="birth_reg_no" value={formData.birth_reg_no} onChange={handleChange} onBlur={checkDuplicateStudent} error={errors.birth_reg_no} required placeholder="জন্ম সনদ নম্বর দিন" />

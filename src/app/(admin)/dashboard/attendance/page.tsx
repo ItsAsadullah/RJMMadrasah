@@ -81,7 +81,7 @@ export default function AttendanceDashboard() {
         <div className="flex items-center gap-3">
           <input
             type="date"
-            value={selectedDate}
+            value={selectedDate} max={dhakaDate()}
             onChange={(event) => setSelectedDate(event.target.value)}
             className="h-10 cursor-pointer rounded-lg border bg-gray-50 px-3 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-green-500"
           />

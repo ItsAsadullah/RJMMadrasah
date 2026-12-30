@@ -93,6 +93,7 @@ export default function Navbar() {
     { name: "ফলাফল", path: "/result", icon: <GraduationCap className="w-5 h-5" /> },
     { name: "গ্যালারি", path: "/gallery", icon: <ImageIcon className="w-5 h-5" /> },
     { name: "নোটিশ", path: "/notice", icon: <Bell className="w-5 h-5" /> },
+    { name: "একাডেমিক ক্যালেন্ডার", path: "/academic-calendar", icon: <Bell className="w-5 h-5" /> },
     { name: "যোগাযোগ", path: "/contact", icon: <Phone className="w-5 h-5" /> },
   ];
 

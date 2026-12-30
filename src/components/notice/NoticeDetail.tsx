@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { sanitizeHtml } from "@/lib/sanitize";
 import Image from "next/image";
 import { 
   Download, 
@@ -271,7 +272,7 @@ export default function NoticeDetail({ notice, onBack, branchName }: { notice: N
                   [&_blockquote]:border-l-4 [&_blockquote]:border-emerald-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:bg-emerald-50/50 [&_blockquote]:py-2 [&_blockquote]:rounded-r-lg
                   [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline
                   [&_p]:mb-3 [&_p]:leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: notice.content || "<p>কোনো বিবরণ নেই</p>" }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(notice.content || "<p>কোনো বিবরণ নেই</p>") }}
               />
 
               {/* ====== ATTACHMENTS (visible in print too) ====== */}

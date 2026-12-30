@@ -664,7 +664,7 @@ export default function ExamDetailsPage({ params }: { params: Promise<{ id: stri
               <TabsContent value="results" className="print:hidden">
                   <Tabs defaultValue="entry" className="w-full">
                       <TabsList className="w-full overflow-x-auto justify-start border-b bg-transparent h-auto rounded-none p-0 mb-4 flex gap-1 sm:gap-4">
-                          <TabsTrigger value="entry" className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-600 data-[state=active]:bg-transparent data-[state=active]:text-purple-800 px-2 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap">নম্বর এন্ট্রি (টেবুলেশন)</TabsTrigger>
+                          <TabsTrigger value="entry" className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-600 data-[state=active]:bg-transparent data-[state=active]:text-purple-800 px-2 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap">নম্বর এন্ট্রি (ট্যাবুলেশন)</TabsTrigger>
                           <TabsTrigger value="view" className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-600 data-[state=active]:bg-transparent data-[state=active]:text-purple-800 px-2 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap">ফলাফল ও মার্কশিট</TabsTrigger>
                       </TabsList>
 

@@ -543,7 +543,7 @@ export default function StudentDashboard() {
                         <CardContent className="p-4 flex flex-col items-center justify-center text-center">
                             <FileText className="w-6 h-6 text-purple-500 mb-2"/>
                             <p className="text-2xl font-bold text-gray-800">{toBengaliNumber(leaveHistory.filter(l => l.status === 'pending').length)}</p>
-                            <p className="text-xs text-gray-500 font-medium mt-1">অপেক্ষমান ছুটি</p>
+                            <p className="text-xs text-gray-500 font-medium mt-1">অপেক্ষমাণ ছুটি</p>
                         </CardContent>
                     </Card>
                 </div>
@@ -851,7 +851,7 @@ export default function StudentDashboard() {
                                                     'bg-yellow-100 text-yellow-800 border-yellow-200'
                                                 }`} variant="outline">
                                                     {leave.status === 'approved' ? 'অনুমোদিত' : 
-                                                     leave.status === 'rejected' ? 'বাতিল' : 'অপেক্ষমান'}
+                                                     leave.status === 'rejected' ? 'বাতিল' : 'অপেক্ষমাণ'}
                                                 </Badge>
                                             </div>
                                             {leave.admin_remark && (

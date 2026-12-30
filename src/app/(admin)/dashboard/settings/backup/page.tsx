@@ -218,6 +218,7 @@ export default function BackupRestorePage() {
       // We reverse the TABLES array to delete children first
       const REVERSE_TABLES = [...TABLES].reverse();
 
+      const failed: string[] = [];
       for (const table of REVERSE_TABLES) {
         // We use .not('id', 'is', null) to match all rows regardless of ID type (UUID or Int)
         // This is equivalent to "WHERE id IS NOT NULL"
@@ -230,7 +231,7 @@ export default function BackupRestorePage() {
                 description: `Error clearing ${table}: ${error.message || JSON.stringify(error)}`,
                 type: "error"
             });
-            setInfoAlertOpen(true);
+            failed.push(table);
         }
       }
       
@@ -238,7 +239,11 @@ export default function BackupRestorePage() {
       // We might need to fetch IDs first then delete, but that's slow.
       // Let's assume the user has RLS policies allowing deletion.
 
-      setAlertConfig({
+      setAlertConfig(failed.length ? {
+        title: "আংশিক ব্যর্থ!",
+        description: `কিছু টেবিল মুছতে পারা যায়নি: ${failed.join(", ")}`,
+        type: "error"
+      } : {
         title: "সফল!",
         description: "সকল ডাটা মুছে ফেলা হয়েছে!",
         type: "success"

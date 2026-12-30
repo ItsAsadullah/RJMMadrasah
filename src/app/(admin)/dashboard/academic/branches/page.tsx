@@ -214,7 +214,7 @@ export default function BranchManagement() {
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader><DialogTitle className="text-xl font-bold">{editingId ? "শাখা আপডেট করুন" : "নতুন শাখা যোগ করুন"}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-            <div className="space-y-2"><label className="text-sm font-medium text-gray-700">শাখার নাম *</label><Input value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="উদাঃ হলিধানী বাজার শাখা" required className="h-11" /></div>
+            <div className="space-y-2"><label className="text-sm font-medium text-gray-700">শাখার নাম *</label><Input value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="যেমন: হলিধানী বাজার শাখা" required className="h-11" /></div>
             <div className="space-y-2"><label className="text-sm font-medium text-gray-700">ঠিকানা</label><Input value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} placeholder="শাখার অবস্থান" className="h-11" /></div>
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-100">
               <input type="checkbox" id="status" checked={formData.is_active} onChange={(e) => setFormData({...formData, is_active: e.target.checked})} className="accent-green-600 w-5 h-5 cursor-pointer" />

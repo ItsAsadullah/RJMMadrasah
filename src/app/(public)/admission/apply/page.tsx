@@ -658,7 +658,7 @@ export default function PublicAdmissionPage() {
                 <SectionHeader icon={User} title="শিক্ষার্থীর ব্যক্তিগত তথ্য" step="২" />
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="উদাঃ আয়েশা সিদ্দিকা" />
+                        <InputGroup label="নাম (বাংলায়)" name="name_bn" value={formData.name_bn} onChange={handleChange} required placeholder="যেমন: আয়েশা সিদ্দিকা" />
                         <InputGroup label="Name (English)" name="name_en" value={formData.name_en} onChange={handleChange} placeholder="e.g. Ayesha Siddika" />
                         <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
                             <InputGroup label="জন্ম সনদ (১৭ ডিজিট)" name="birth_reg_no" value={formData.birth_reg_no} onChange={handleChange} onBlur={checkDuplicateStudent} error={errors.birth_reg_no} required placeholder="জন্ম সনদ নম্বর দিন" />

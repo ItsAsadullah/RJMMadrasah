@@ -27,7 +27,7 @@ const defaultSettings: FooterSettings = {
   branch2_name: "শাখা ২",
   branch2_address: "চাঁন্দুয়ালী বাজার, ঝিনাইদহ সদর",
   phone: "+৮৮০ ১৭XX-XXXXXX",
-  email: "info@rahimajannat.com",
+  email: "",
   facebook_url: "#",
   copyright_text: "রহিমা জান্নাত মহিলা মাদ্রাসা। সর্বস্বত্ব সংরক্ষিত।",
 };

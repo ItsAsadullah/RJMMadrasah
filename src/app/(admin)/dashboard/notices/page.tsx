@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -287,7 +288,7 @@ export default function NoticeManagement() {
         content: formData.content,
         file_url: formData.file_url,
         google_drive_link: formData.google_drive_link,
-        branch: formData.branch_id,
+        branch_id: formData.branch_id === "all" ? null : Number(formData.branch_id),
     };
 
     let error;
@@ -329,7 +330,7 @@ export default function NoticeManagement() {
       setFeedback({ 
           open: true, 
           title: "সফল!", 
-          message: (editingId ? "নোটিশ সফলভাবে আপডেট হয়েছে!" : "নোটিশ সফলভাবে প্রকাশিত হয়েছে!") + (formData.send_whatsapp ? " (হোয়াটসএ্যাপ ওপেন হচ্ছে...)" : ""), 
+          message: (editingId ? "নোটিশ সফলভাবে আপডেট হয়েছে!" : "নোটিশ সফলভাবে প্রকাশিত হয়েছে!") + (formData.send_whatsapp ? " (হোয়াটসঅ্যাপ ওপেন হচ্ছে...)" : ""), 
           type: "success" 
       });
     }
@@ -499,7 +500,7 @@ export default function NoticeManagement() {
                     className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-2 text-green-800"
                 >
                     <MessageCircle className="w-4 h-4" />
-                    হোয়াটসএ্যাপ গ্রুপে শেয়ার করুন (স্বয়ংক্রিয়)
+                    হোয়াটসঅ্যাপ গ্রুপে শেয়ার করুন (স্বয়ংক্রিয়)
                 </label>
             </div>
 
@@ -539,7 +540,7 @@ export default function NoticeManagement() {
                 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5
                 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold
                 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-300 [&_blockquote]:pl-4 [&_blockquote]:italic"
-              dangerouslySetInnerHTML={{ __html: selectedNotice?.content || "<p>কোনো বিবরণ নেই</p>" }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedNotice?.content || "<p>কোনো বিবরণ নেই</p>") }}
             />
 
             {/* এটাচমেন্ট সেকশন */}

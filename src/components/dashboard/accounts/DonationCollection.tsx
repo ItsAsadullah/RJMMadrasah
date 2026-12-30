@@ -430,7 +430,7 @@ export default function DonationCollection() {
                     <form onSubmit={handleSubmit} className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <label className="text-xs font-bold text-gray-600">দাতার নাম *</label>
-                            <Input className="h-10" placeholder="উদাঃ মোঃ আব্দুল্লাহ" value={formData.donor_name} onChange={e => setFormData({ ...formData, donor_name: e.target.value })} required />
+                            <Input className="h-10" placeholder="যেমন: মোঃ আব্দুল্লাহ" value={formData.donor_name} onChange={e => setFormData({ ...formData, donor_name: e.target.value })} required />
                         </div>
 
                         <div className="space-y-1.5">
@@ -457,7 +457,7 @@ export default function DonationCollection() {
 
                         <div className="space-y-1.5">
                             <label className="text-xs font-bold text-gray-600">ঠিকানা (ঐচ্ছিক)</label>
-                            <Input className="h-10" placeholder="উদাঃ ঢাকা" value={formData.donor_address} onChange={e => setFormData({ ...formData, donor_address: e.target.value })} />
+                            <Input className="h-10" placeholder="যেমন: ঢাকা" value={formData.donor_address} onChange={e => setFormData({ ...formData, donor_address: e.target.value })} />
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">

@@ -152,7 +152,7 @@ export default function TeacherManagement() {
                 designation: formData.designation,
                 subject_specialty: formData.subject_specialty,
                 user_id: formData.user_id,
-                password: formData.password,
+                
                 branch_id: formData.branch_id ? parseInt(formData.branch_id) : null,
                 image_url: formData.image_url,
                 salary_amount: formData.salary_amount ? parseFloat(formData.salary_amount) : 0
@@ -201,7 +201,7 @@ export default function TeacherManagement() {
         async () => {
             const { error } = await supabase.from("teachers").delete().eq("id", id);
             if (error) {
-                alert("ডিলেট করতে সমস্যা হয়েছে: " + error.message);
+                alert("ডিলিট করতে সমস্যা হয়েছে: " + error.message);
             } else {
                 fetchTeachers();
             }
@@ -217,7 +217,7 @@ export default function TeacherManagement() {
         designation: teacher.designation || "",
         subject_specialty: teacher.subject_specialty || "",
         user_id: teacher.user_id || "",
-        password: teacher.password || "",
+        password: "",
         branch_id: teacher.branch_id ? String(teacher.branch_id) : "",
         image_url: teacher.image_url || "",
         salary_amount: teacher.salary_amount ? String(teacher.salary_amount) : ""
@@ -369,10 +369,10 @@ export default function TeacherManagement() {
                   </div>
 
                   <div className="space-y-1"><label className="text-sm font-bold text-gray-600">নাম</label><Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required placeholder="শিক্ষকের নাম" /></div>
-                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">পদবী</label><Input value={formData.designation} onChange={e => setFormData({...formData, designation: e.target.value})} placeholder="উদাঃ সহকারী শিক্ষক" /></div>
+                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">পদবী</label><Input value={formData.designation} onChange={e => setFormData({...formData, designation: e.target.value})} placeholder="যেমন: সহকারী শিক্ষক" /></div>
                   <div className="space-y-1"><label className="text-sm font-bold text-gray-600">মোবাইল</label><Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} placeholder="01XXXXXXXXX" /></div>
-                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">নির্ধারিত মাসিক বেতন (৳)</label><Input type="number" value={formData.salary_amount} onChange={e => setFormData({...formData, salary_amount: e.target.value})} placeholder="উদাঃ 10000" /></div>
-                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">বিষয় দক্ষতা</label><Input value={formData.subject_specialty} onChange={e => setFormData({...formData, subject_specialty: e.target.value})} placeholder="উদাঃ আরবি, বাংলা" /></div>
+                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">নির্ধারিত মাসিক বেতন (৳)</label><Input type="number" value={formData.salary_amount} onChange={e => setFormData({...formData, salary_amount: e.target.value})} placeholder="যেমন: 10000" /></div>
+                  <div className="space-y-1"><label className="text-sm font-bold text-gray-600">বিষয় দক্ষতা</label><Input value={formData.subject_specialty} onChange={e => setFormData({...formData, subject_specialty: e.target.value})} placeholder="যেমন: আরবি, বাংলা" /></div>
                   
                   <div className="space-y-1">
                     <label className="text-sm font-bold text-gray-600">শিক্ষকের ছবি (ঐচ্ছিক)</label>
@@ -411,7 +411,7 @@ export default function TeacherManagement() {
                     </div>
                     <div className="space-y-1">
                         <label className="text-sm font-bold text-gray-600">পাসওয়ার্ড</label>
-                        <Input value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} placeholder="******" type="text" />
+                        <Input value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} placeholder="******" type="password" autoComplete="new-password" />
                     </div>
                   </div>
 

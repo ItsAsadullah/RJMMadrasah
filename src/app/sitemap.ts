@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/contact`,   lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/notice`,    lastModified: new Date(), changeFrequency: "weekly",  priority: 0.8 },
     { url: `${BASE}/gallery`,   lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
+    { url: `${BASE}/academic-calendar`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE}/result`,    lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
   ];
 }
