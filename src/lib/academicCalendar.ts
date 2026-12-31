@@ -44,4 +44,4 @@ export function toBengali(date:Date){let y=date.getFullYear();const start=new Da
  let m=0;while(diff>=lens[m]){diff-=lens[m];m++;}
  return{day:diff+1,month:m,monthName:BENG_MONTHS[m],year:by};}
 export function hijriParts(date:Date){try{const p=new Intl.DateTimeFormat("bn-BD-u-ca-islamic",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Dhaka"}).formatToParts(date);
- const g=(t:string)=>p.find(x=>x.type===t)?.value||"";return{day:g("day"),month:g("month"),year:g("year").replace(/\D/g,"")};}catch{return{day:"",month:"",year:""};}}
+ const g=(t:string)=>p.find(x=>x.type===t)?.value||"";return{day:g("day"),month:g("month"),year:g("year").replace(/[^\d০-৯]/g,"")};}catch{return{day:"",month:"",year:""};}}
