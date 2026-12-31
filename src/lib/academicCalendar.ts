@@ -27,5 +27,21 @@ export const SEED_2027:CalEvent[]=[
  e("বার্ষিক পরীক্ষা","পরীক্ষা","2027-12-04","2027-12-16"),
 ];
 export function fmtDate(iso:string,cal:"gregory"|"beng"|"islamic"){
- try{return new Intl.DateTimeFormat(`bn-BD-u-ca-${cal}`,{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Dhaka"}).format(new Date(iso+"T12:00:00+06:00"));}catch{return iso;}
+ const d=new Date(iso+"T12:00:00+06:00");
+ if(cal==="beng"){const b=toBengali(d);return `${BN_DIGITS(b.day)} ${b.monthName} ${BN_DIGITS(b.year)}`;}
+ try{return new Intl.DateTimeFormat(`bn-BD-u-ca-${cal}`,{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Dhaka"}).format(d).replace(/ যুগ$/,"");}catch{return iso;}
 }
+
+export const BN_DIGITS=(n:number|string)=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[+d]);
+export const BENG_MONTHS=["বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র"];
+const BENG_LENS=[31,31,31,31,31,30,30,30,30,30,30,30]; // Falgun 30, 31 in leap year
+const isLeap=(y:number)=>(y%4===0&&y%100!==0)||y%400===0;
+/** Bangladesh revised Bengali calendar: 1 Boishakh = 14 April. */
+export function toBengali(date:Date){let y=date.getFullYear();const start=new Date(y,3,14);let by:number,base:Date;
+ if(date>=start){by=y-593;base=start;}else{by=y-594;base=new Date(y-1,3,14);}
+ let diff=Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(base.getFullYear(),base.getMonth(),base.getDate()))/86400000);
+ const lens=[...BENG_LENS];const falgunYear=by+594;if(isLeap(falgunYear))lens[10]=31;
+ let m=0;while(diff>=lens[m]){diff-=lens[m];m++;}
+ return{day:diff+1,month:m,monthName:BENG_MONTHS[m],year:by};}
+export function hijriParts(date:Date){try{const p=new Intl.DateTimeFormat("bn-BD-u-ca-islamic",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Dhaka"}).formatToParts(date);
+ const g=(t:string)=>p.find(x=>x.type===t)?.value||"";return{day:g("day"),month:g("month"),year:g("year").replace(/\D/g,"")};}catch{return{day:"",month:"",year:""};}}
