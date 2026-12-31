@@ -47,8 +47,8 @@ export default function Page(){
    {!list.length&&<tr><td className="px-2 py-2">তালিকা এখনো তৈরি হয়নি।</td></tr>}
    </tbody></table></div>);
 
- return <div className="bg-[#fdf6e3] min-h-screen py-4 px-2 md:px-4">
-  <style>{`@media print{@page{size:A3 landscape;margin:6mm}nav,footer{display:none!important}.no-print{display:none!important}body{background:#fff!important}.poster{box-shadow:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`}</style>
+ return <div className="font-kalpurush bg-[#fdf6e3] min-h-screen py-4 px-2 md:px-4" style={{fontFamily:"'Kalpurush',sans-serif"}}>
+  <style>{`@font-face{font-family:'Kalpurush';src:url('/api/font') format('truetype');font-display:swap}.poster,.poster *{font-family:'Kalpurush',sans-serif!important}@media print{@page{size:A3 landscape;margin:6mm}nav,footer{display:none!important}.no-print{display:none!important}body{background:#fff!important}.poster{box-shadow:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`}</style>
   <div className="no-print max-w-[1400px] mx-auto flex flex-wrap items-center gap-2 mb-3">
     <label className="font-semibold">সাল:</label>
     <input type="number" value={year} onChange={e=>setYear(Number(e.target.value)||2027)} className="border rounded px-3 py-1.5 w-28 bg-white"/>
@@ -84,17 +84,17 @@ export default function Page(){
         <span className="bg-sky-100 text-blue-900 py-1 px-0.5">{names.hijri}</span>
       </div>
       <div className="grid grid-cols-7 text-center text-xs font-bold bg-gray-100 border-y">
-        {WEEK.map((w,i)=><span key={w} className={`py-0.5 ${i===6?"text-red-600":""}`}>{w}</span>)}
+        {WEEK.map((w,i)=><span key={w} className={`py-0.5 ${i===0||i===6?"text-red-600":""}`}>{w}</span>)}
       </div>
       <div className="grid grid-cols-7">
       {cells.map((d,i)=>{if(!d)return <div key={i} className="border border-gray-200 min-h-[52px] bg-gray-50"/>;
         const k=iso(d),evs=byDate.get(k)||[],hol=evs.some(e=>isHoliday(e.category)),ex=evs.some(e=>isExam(e.category)),act=evs.length&&!hol&&!ex;
         const fri=d.getDay()===5,sat=d.getDay()===6,b=toBengali(d),h=hijriParts(d);
-        const bg=hol?"bg-red-600 text-white":ex?"bg-green-600 text-white":act?"bg-amber-400":"";
-        return <div key={i} title={evs.map(e=>e.title).join(", ")} className={`border border-gray-200 min-h-[52px] px-0.5 py-0.5 text-center relative ${bg} ${k===todayIso?"ring-2 ring-inset ring-blue-600":""}`}>
-          <div className={`text-lg md:text-xl font-extrabold leading-none ${!bg&&fri?"text-red-600":""}`}>{BN_DIGITS(d.getDate())}</div>
-          <div className={`text-[10px] leading-tight ${bg?"text-white/90":"text-blue-700"}`}>{BN_DIGITS(b.day)} {b.monthName.slice(0,4)}</div>
-          <div className={`text-[10px] leading-tight ${bg?"text-white/90":"text-green-700"}`}>{h.day} {h.month.slice(0,6)}</div>
+        const bg=hol?"bg-red-50":ex?"bg-green-50":act?"bg-amber-50":"";
+        const circle=hol?"bg-red-600 text-white rounded-full":ex?"bg-green-600 text-white rounded-full":act?"bg-amber-400 rounded-full":"";
+        return <div key={i} title={evs.map(e=>e.title).join(", ")} className={`border border-gray-300 min-h-[56px] px-0.5 py-1 text-center relative ${bg} ${k===todayIso?"ring-2 ring-inset ring-blue-600":""}`}>
+          <div className={`mx-auto w-8 h-8 md:w-9 md:h-9 flex items-center justify-center text-xl md:text-2xl font-extrabold leading-none ${circle} ${!circle&&fri?"text-red-600":""}`}>{BN_DIGITS(d.getDate())}</div>
+          <div className="text-[11px] leading-tight font-bold"><span className="text-blue-700">{BN_DIGITS(b.day)}</span>{"  "}<span className="text-green-700">{BN_DIGITS(h.day)}</span></div>
           {sat&&!ex&&<div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-green-500" title="সাপ্তাহিক পরীক্ষা"/>}
         </div>;})}
       </div>
@@ -107,9 +107,9 @@ export default function Page(){
 
    {/* Legend + tables */}
    <div className="flex flex-wrap gap-3 justify-center text-sm font-semibold px-3 pb-2">
-     <span><span className="inline-block w-4 h-4 bg-red-600 rounded-sm align-middle"/> ছুটি</span>
-     <span><span className="inline-block w-4 h-4 bg-green-600 rounded-sm align-middle"/> পরীক্ষা</span>
-     <span><span className="inline-block w-4 h-4 bg-amber-400 rounded-sm align-middle"/> কার্যক্রম</span>
+     <span><span className="inline-block w-4 h-4 bg-red-600 rounded-full align-middle"/> বিশেষ ছুটি</span>
+     <span><span className="inline-block w-4 h-4 bg-green-600 rounded-full align-middle"/> পরীক্ষা</span>
+     <span><span className="inline-block w-4 h-4 bg-amber-400 rounded-full align-middle"/> কার্যক্রম</span><span className="text-blue-700">নীল = বাংলা তারিখ</span><span className="text-green-700">সবুজ = হিজরি তারিখ</span>
      <span className="text-red-600">শুক্রবার = সাপ্তাহিক ছুটি</span>
      <span><span className="inline-block w-2 h-2 bg-green-500 rounded-full align-middle"/> শনিবার সাপ্তাহিক পরীক্ষা</span>
    </div>
