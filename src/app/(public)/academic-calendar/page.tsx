@@ -10,46 +10,45 @@ const isHoliday=(c:string)=>c.includes("ছুটি");
 const isExam=(c:string)=>c==="পরীক্ষা";
 
 const CAL_CSS=`
-.cal-card{container-type:inline-size;background:#fff;padding:1.4cqw;border:.45cqw solid #0a2472;border-radius:2.5cqw}
-.cal-head{display:flex;gap:2cqw;align-items:stretch;margin-bottom:1.6cqw}
-.cal-banner{position:relative;flex:1.25;display:flex;align-items:center;gap:3cqw;padding:2.4cqw 5cqw 2.4cqw 3.5cqw;color:#fff}
+.cal-card{container-type:inline-size;background:#fff}
+.cal-head{display:flex;gap:2.5cqw;align-items:stretch;margin-bottom:1.8cqw}
+.cal-banner{position:relative;flex:1.05;display:flex;align-items:center;gap:3cqw;padding:2.8cqw 5cqw 2.8cqw 3.5cqw;color:#fff;min-height:16.5cqw}
 .cal-banner>svg{position:absolute;inset:0;width:100%;height:100%}
 .cal-banner>*{position:relative;z-index:1}
-.cal-icon{position:relative;background:linear-gradient(180deg,#ec0616,#b8000d);border:.9cqw solid #ffd400;border-radius:3cqw;width:15.5cqw;height:14.5cqw;flex:none;display:flex;align-items:center;justify-content:center;font-size:9.5cqw;font-weight:800;line-height:1;padding-top:1.2cqw}
-.cal-icon i{position:absolute;top:-2.4cqw;width:1.1cqw;height:3.8cqw;background:linear-gradient(180deg,#fff,#c9c9c9);border-radius:1cqw}
+.cal-icon{position:relative;background:linear-gradient(180deg,#ec0616,#b8000d);border:1cqw solid #ffd400;border-radius:3.2cqw;width:13.5cqw;height:13cqw;flex:none;display:flex;align-items:center;justify-content:center;font-size:9cqw;font-weight:800;line-height:1;padding-top:1.4cqw}
+.cal-icon i{position:absolute;top:-2.6cqw;width:1.2cqw;height:4.2cqw;background:linear-gradient(180deg,#fff,#c9c9c9);border-radius:1cqw}
 .cal-icon i:first-child{left:27%}.cal-icon i:last-child{left:63%}
-.cal-divider{width:.45cqw;height:11.5cqw;background:#fff;flex:none}
-.cal-year{font-size:11.5cqw;font-weight:800;line-height:1;letter-spacing:.4cqw}
-.cal-ribbons{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:1.6cqw;padding:.4cqw 0}
-.cal-ribbon{color:#fff;font-weight:700;text-align:center;padding:1.6cqw 1cqw 1.6cqw 4.5cqw;clip-path:polygon(9% 0,100% 0,100% 100%,0 100%);white-space:nowrap;line-height:1.25}
+.cal-divider{width:.5cqw;height:11cqw;background:#fff;flex:none}
+.cal-year{font-size:10.8cqw;font-weight:800;line-height:1;letter-spacing:.4cqw}
+.cal-ribbons{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:2cqw;padding:.6cqw 0}
+.cal-ribbon{color:#fff;font-weight:700;text-align:center;padding:2cqw 1cqw 2cqw 5cqw;clip-path:polygon(9% 0,100% 0,100% 100%,0 100%);white-space:nowrap;line-height:1.3}
 .cal-ribbon-h{background:linear-gradient(90deg,#045c16,#0a8a24)}
 .cal-ribbon-b{background:linear-gradient(90deg,#5d0a0a,#8f1717)}
 .cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:.7cqw;margin-bottom:.7cqw}
-.cal-week span{background:linear-gradient(180deg,#06308f,#02195f);color:#fff;font-weight:700;font-size:3.05cqw;text-align:center;padding:1.5cqw 0;border-radius:1.6cqw 1.6cqw .6cqw .6cqw;white-space:nowrap;line-height:1.3}
+.cal-week span{background:linear-gradient(180deg,#06308f,#02195f);color:#fff;font-weight:700;font-size:3.15cqw;text-align:center;padding:2.1cqw 0;border-radius:1.6cqw 1.6cqw .6cqw .6cqw;white-space:nowrap;line-height:1.3}
 .cal-week span.fri{background:linear-gradient(180deg,#e30613,#b8000d)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.7cqw}
-.cal-cell{position:relative;border:.35cqw solid #123a8f;border-radius:1.8cqw;aspect-ratio:1/.94;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 1cqw}
-.cal-greg{font-size:6.7cqw;font-weight:800;line-height:1;color:#111}
+.cal-cell{position:relative;border:.35cqw solid #123a8f;border-radius:1.8cqw;aspect-ratio:1/.96;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 .9cqw}
+.cal-greg{font-size:6.8cqw;font-weight:800;line-height:1;color:#111}
 .cal-cell.fri .cal-greg{color:#d8000f}
-.cal-stack{display:flex;flex-direction:column;align-items:center;line-height:1.18;font-weight:700;font-size:3.3cqw}
+.cal-stack{display:flex;flex-direction:column;align-items:center;line-height:1.22;font-weight:700;font-size:3.15cqw}
 .cal-beng{color:#0a7a28}.cal-hij{color:#7a1030}
 .cal-cell.hol{background:linear-gradient(160deg,#f00018,#c40010);border-color:#c40010}
 .cal-cell.hol .cal-greg,.cal-cell.hol .cal-beng,.cal-cell.hol .cal-hij{color:#fff}
 .cal-cell.exam{background:linear-gradient(160deg,#079a35,#04701f);border-color:#04701f}
 .cal-cell.act{background:linear-gradient(160deg,#0757e8,#043ca8);border-color:#043ca8}
-.cal-cell.exam .cal-greg,.cal-cell.act .cal-greg{color:#fff;align-self:flex-end;padding-bottom:1.2cqw;position:relative;z-index:2}
-.cal-label{position:absolute;top:.7cqw;right:1.3cqw;color:#fff;font-weight:700;font-size:2.9cqw;z-index:2;line-height:1.3}
-.cal-cell.act .cal-label{font-size:2.3cqw}
-.cal-wave{position:absolute;right:0;bottom:0;width:47%;height:55%;background:#f2f8f0;border-top-left-radius:100% 90%;z-index:1}
-.cal-cell.exam .cal-stack,.cal-cell.act .cal-stack{position:relative;z-index:2;align-self:flex-end;padding-bottom:.9cqw}
-.cal-dot{position:absolute;top:1cqw;left:1cqw;width:1.7cqw;height:1.7cqw;border-radius:50%;background:#16a34a;z-index:2}
+.cal-cell.exam .cal-greg,.cal-cell.act .cal-greg{color:#fff;align-self:flex-end;padding-bottom:1.4cqw;position:relative;z-index:2}
+.cal-label{position:absolute;top:.8cqw;right:1.5cqw;color:#fff;font-weight:700;font-size:2.85cqw;z-index:2;line-height:1.3}
+.cal-cell.act .cal-label{font-size:2.45cqw}
+.cal-wave{position:absolute;right:0;bottom:0;width:50%;height:56%;background:#f2f8f0;border-top-left-radius:100% 90%;z-index:1}
+.cal-cell.exam .cal-stack,.cal-cell.act .cal-stack{position:relative;z-index:2;align-self:flex-end;padding-bottom:.7cqw;font-size:2.65cqw;line-height:1.15}
+.cal-dot{position:absolute;top:1.1cqw;left:1.1cqw;width:1.9cqw;height:1.9cqw;border-radius:50%;background:#16a34a;z-index:2}
 .cal-cell.today{box-shadow:inset 0 0 0 .7cqw #2563eb}
-.cal-legend{margin-top:1.6cqw;border:.4cqw solid #0a2472;border-radius:3.5cqw;display:flex;align-items:center;gap:2.2cqw;padding:1.2cqw 2cqw;font-size:2.95cqw;font-weight:700;white-space:nowrap}
-.cal-legend .pill{background:linear-gradient(180deg,#06308f,#02195f);color:#fff;border-radius:3cqw;padding:.7cqw 3cqw}
-.cal-legend .item{display:flex;align-items:center;gap:1cqw}
-.cal-legend .sw{width:6cqw;height:3.6cqw;border-radius:1cqw;flex:none}
-.cal-foot{margin-top:1.2cqw;background:#fffbeb;border:.3cqw solid #fde68a;border-radius:1.5cqw;font-size:2.5cqw;padding:1cqw 1.6cqw;min-height:4.6cqw;line-height:1.45}
-@media print{.months{grid-template-columns:repeat(3,1fr)!important}.cal-card{break-inside:avoid}}
+.cal-legend{margin-top:2cqw;border:.45cqw solid #0a2472;border-radius:4cqw;display:flex;align-items:center;gap:2.6cqw;padding:1.7cqw 2.4cqw;font-size:3.35cqw;font-weight:700;white-space:nowrap}
+.cal-legend .pill{background:linear-gradient(180deg,#06308f,#02195f);color:#fff;border-radius:3.5cqw;padding:.9cqw 3.6cqw}
+.cal-legend .item{display:flex;align-items:center;gap:1.2cqw}
+.cal-legend .sw{width:7cqw;height:4.2cqw;border-radius:1.2cqw;flex:none}
+@media print{.months{grid-template-columns:repeat(3,1fr)!important;max-width:none!important;gap:4mm!important;padding:0!important}.cal-card{break-inside:avoid}}
 `;
 
 export default function Page(){
@@ -76,7 +75,7 @@ export default function Page(){
    const b1=toBengali(first),b2=toBengali(last),h1=hijriParts(first),h2=hijriParts(last);
    return{beng:`${b1.monthName}${b1.month!==b2.month?" – "+b2.monthName:""} ${BN_DIGITS(b2.year)} বঙ্গাব্দ`,
           hijri:`${h1.month}${h1.month!==h2.month?" – "+h2.month:""} ${BN_DIGITS(h2.year)} হিজরি`};};
- const ribbonSize=(t:string)=>({fontSize:t.length>27?"2.55cqw":t.length>22?"3cqw":"3.55cqw"});
+ const ribbonSize=(t:string)=>({fontSize:t.length>27?"2.6cqw":t.length>22?"3cqw":"3.5cqw"});
 
  const table=(title:string,list:CalEvent[],head:string)=>(
   <div className="border-2 border-green-800 rounded overflow-hidden bg-white">
@@ -115,7 +114,7 @@ export default function Page(){
    </div>
 
    {/* 12 months, reference-poster design */}
-   <div className="months grid lg:grid-cols-2 gap-4 p-3">
+   <div className="months grid grid-cols-1 gap-14 max-w-[960px] mx-auto px-2 py-6 md:px-4">
    {GREG_MONTHS.map((gm,m)=>{const names=monthNames(m);
      const first=new Date(year,m,1),days=new Date(year,m+1,0).getDate();
      const lead=(first.getDay()+1)%7; // Sat=0
@@ -157,10 +156,6 @@ export default function Page(){
         <span className="item"><span className="sw" style={{background:"#e30613"}}/>= বিশেষ ছুটি</span>
         <span className="item"><span className="sw" style={{background:"#079a35"}}/>= পরীক্ষা</span>
         <span className="item"><span className="sw" style={{background:"#0757e8"}}/>= বিশেষ কার্যক্রম</span>
-      </div>
-      <div className="cal-foot">
-        {specific.filter(e=>{const s=new Date(e.start_date+"T12:00:00");return s.getFullYear()===year&&s.getMonth()===m;})
-          .map(e=>`${BN_DIGITS(new Date(e.start_date+"T12:00:00").getDate())}${e.end_date!==e.start_date?"–"+BN_DIGITS(new Date(e.end_date+"T12:00:00").getDate()):""} ${gm}: ${e.title}`).join(" • ")}
       </div>
      </div>;})}
    </div>
