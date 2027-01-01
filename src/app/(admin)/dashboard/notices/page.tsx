@@ -220,7 +220,12 @@ export default function NoticeManagement() {
       .order("created_at", { ascending: false });
 
     if (error) console.error(error);
-    else setNotices(data || []);
+    else setNotices((data || []).map((n: any) => ({
+      ...n,
+      // Live DB may store the branch in the legacy text column `branch`
+      // ("all" or a branch id) instead of `branch_id`.
+      branch_id: n.branch_id ?? (n.branch && n.branch !== "all" ? Number(n.branch) : null),
+    })));
     setLoading(false);
   }
 
@@ -291,21 +296,30 @@ export default function NoticeManagement() {
         branch_id: formData.branch_id === "all" ? null : Number(formData.branch_id),
     };
 
-    let error;
+    // The live `notices` table may not have `branch_id` yet (migration not
+    // run) — it historically uses a text `branch` column ("all" / branch id),
+    // which the public notice page reads. Try branch_id first so branch
+    // selection keeps working once the column exists; on PGRST204
+    // (column not in schema cache) fall back to `branch`, then to dropping
+    // the unknown column entirely, so publishing never breaks.
+    const saveNotice = async (data: Record<string, unknown>) =>
+      editingId
+        ? supabase.from("notices").update(data).eq("id", editingId)
+        : supabase.from("notices").insert([data]);
 
-    if (editingId) {
-      // আপডেট মোড
-      const { error: updateError } = await supabase
-        .from("notices")
-        .update(payload)
-        .eq("id", editingId);
-      error = updateError;
-    } else {
-      // নতুন তৈরি মোড
-      const { error: insertError } = await supabase
-        .from("notices")
-        .insert([payload]);
-      error = insertError;
+    let error;
+    let attempt: Record<string, unknown> = { ...payload };
+    for (let i = 0; i < 5; i++) {
+      ({ error } = await saveNotice(attempt));
+      if (!error) break;
+      const missing = error.code === "PGRST204"
+        ? error.message.match(/'([^']+)' column/)?.[1]
+        : undefined;
+      if (!missing || !(missing in attempt)) break;
+      const { [missing]: _dropped, ...rest } = attempt;
+      attempt = missing === "branch_id"
+        ? { ...rest, branch: formData.branch_id }
+        : rest;
     }
 
     setSubmitting(false);
