@@ -19,6 +19,7 @@ import StudentPaymentReport from "@/components/dashboard/accounts/StudentPayment
 import { CopyableId } from "@/components/ui/copyable-id";
 import { getClassOrder, sortClassNames } from "@/lib/classOrder";
 import { STUDENT_STATUSES, getStudentStatus } from "@/lib/studentStatus";
+import { normalizeAcademicText } from "@/lib/secondaryEnrollment";
 
 const toBengaliNumber = (num: any) => String(num).replace(/[0-9]/g, c => "০১২৩৪৫৬৭৮৯"[parseInt(c)]);
 
@@ -106,15 +107,18 @@ export default function FeeCollection() {
     const [search, setSearch] = useState("");
     const [students, setStudents] = useState<any[]>([]);
     const [branches, setBranches] = useState<any[]>([]);
-    const [classes, setClasses] = useState<string[]>([]);
+    // Raw (branch_id, class_name, department) rows; dropdown options + raw-variant
+    // maps are derived per selected branch/department (see useMemo below).
+    const [optionRows, setOptionRows] = useState<any[]>([]);
+    const [studentsError, setStudentsError] = useState<string | null>(null);
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const fetchSeqRef = useRef(0);
     const [filterBranch, setFilterBranch] = useState("all");
     const [filterClass, setFilterClass] = useState("all");
     const [filterDepartment, setFilterDepartment] = useState("all");
     const [filterPaymentStatus, setFilterPaymentStatus] = useState("all"); // "all", "due", "paid"
     const [filterStudentStatus, setFilterStudentStatus] = useState("all");
     const [activeWaivers, setActiveWaivers] = useState<any[]>([]);
-
-    const [departments, setDepartments] = useState<string[]>([]);
 
     const [sortKey, setSortKey] = useState<"default" | "student_id" | "roll" | "name">("default");
     const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -124,13 +128,6 @@ export default function FeeCollection() {
     const sortIndicator = (key: "student_id" | "roll" | "name") => {
         if (sortKey !== key) return "";
         return sortDir === "asc" ? " ▲" : " ▼";
-    };
-
-    const normalizeClassName = (value: unknown) => {
-        return String(value ?? "")
-            .trim()
-            .normalize("NFC")
-            .replace(/\u09AF\u09BC/g, "\u09DF");
     };
 
     const getRollNumber = (s: any) => {
@@ -186,6 +183,55 @@ export default function FeeCollection() {
         setSortKey(nextKey);
         setSortDir(nextDir);
         setStudents((prev) => sortStudentList(prev, nextKey, nextDir));
+    };
+
+    // ── Cascading dropdown options with raw-variant maps ──
+    // Display value = normalized text; variants = every raw DB spelling of it
+    // (trailing spaces, zero-width chars, য+় vs য়, ...) so queries can .in() them all.
+    const buildOptions = (rows: any[], field: "class_name" | "department") => {
+        const map = new Map<string, { display: string; variants: Set<string> }>();
+        for (const row of rows) {
+            const raw = row?.[field];
+            if (raw == null || String(raw) === "") continue;
+            const display = normalizeAcademicText(String(raw));
+            if (!display) continue;
+            const key = display.toLowerCase();
+            if (!map.has(key)) map.set(key, { display, variants: new Set() });
+            map.get(key)!.variants.add(String(raw));
+        }
+        return Array.from(map.values()).map(o => ({ display: o.display, variants: Array.from(o.variants) }));
+    };
+
+    const departmentOptions = useMemo(() => {
+        const rows = filterBranch === "all"
+            ? optionRows
+            : optionRows.filter(r => String(r.branch_id ?? "") === filterBranch);
+        return buildOptions(rows, "department")
+            .sort((a, b) => a.display.localeCompare(b.display, "bn"));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [optionRows, filterBranch]);
+
+    const classOptions = useMemo(() => {
+        const deptKey = filterDepartment === "all" ? null : normalizeAcademicText(filterDepartment).toLowerCase();
+        const rows = optionRows.filter(r =>
+            (filterBranch === "all" || String(r.branch_id ?? "") === filterBranch) &&
+            (!deptKey || normalizeAcademicText(r.department).toLowerCase() === deptKey)
+        );
+        const opts = buildOptions(rows, "class_name");
+        const order = new Map(sortClassNames(opts.map(o => o.display)).map((name, i) => [name, i]));
+        return opts.sort((a, b) => (order.get(a.display) ?? 0) - (order.get(b.display) ?? 0));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [optionRows, filterBranch, filterDepartment]);
+
+    const handleBranchChange = (value: string) => {
+        setFilterBranch(value);
+        setFilterDepartment("all");
+        setFilterClass("all");
+    };
+
+    const handleDepartmentChange = (value: string) => {
+        setFilterDepartment(value);
+        setFilterClass("all");
     };
 
     // Pagination states
@@ -280,82 +326,116 @@ export default function FeeCollection() {
     }, []);
 
     useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(search), 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    useEffect(() => {
         setCurrentPage(1);
         fetchStudents();
-    }, [search, filterBranch, filterClass, filterDepartment, filterPaymentStatus, filterStudentStatus]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [debouncedSearch, filterBranch, filterClass, filterDepartment, filterPaymentStatus, filterStudentStatus]);
 
     async function fetchInitialData() {
-        const { data: b } = await supabase.from("branches").select("id, name, phone, address");
-        if (b) setBranches(b);
-        
-        const { data: c } = await supabase.from("students").select("class_name, department");
-        if (c) {
-            const map = new Map<string, string>();
-            const deptSet = new Set<string>();
-            for (const row of c as any[]) {
-                const trimmedClass = String(row?.class_name ?? "").trim();
-                if (trimmedClass) {
-                    const normalizedClass = normalizeClassName(trimmedClass);
-                    if (normalizedClass && !map.has(normalizedClass)) {
-                        map.set(normalizedClass, trimmedClass);
-                    }
-                }
-                
-                if (row.department) {
-                    const cleanD = String(row.department).replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
-                    if (cleanD) deptSet.add(cleanD);
-                }
+        const { data: b, error: branchError } = await supabase.from("branches").select("id, name, phone, address");
+        if (branchError) console.error("Error fetching branches:", branchError);
+        else if (b) setBranches(b);
+
+        // Paginate past PostgREST's 1000-row cap so options cover every branch.
+        const rows: any[] = [];
+        const pageSize = 1000;
+        for (let from = 0; ; from += pageSize) {
+            const { data, error } = await supabase
+                .from("students")
+                .select("class_name, department, branch_id")
+                .order("id", { ascending: true })
+                .range(from, from + pageSize - 1);
+            if (error) {
+                console.error("Error fetching class/department options:", error);
+                break;
             }
-            const uniqueClasses = sortClassNames(Array.from(map.values()));
-            setClasses(uniqueClasses);
-            setDepartments(Array.from(deptSet).sort());
+            rows.push(...(data || []));
+            if (!data || data.length < pageSize) break;
         }
+        setOptionRows(rows);
     }
 
     async function fetchStudents() {
+        const seq = ++fetchSeqRef.current;
         setLoading(true);
-        let query = supabase.from("students")
-            .select(`
-                id, name_bn, student_id, status, roll_no, roll_number, class_name, department, branch_id, academic_year, photo_url,
-                residential_status, father_name_bn, father_mobile, guardian_name, guardian_mobile, guardian_type,
-                student_dues!student_id(amount, waiver, fine, paid_amount, status, net_amount, fee_type_id)
-            `)
-            .order("created_at", { ascending: false });
+        setStudentsError(null);
 
-        if (filterStudentStatus === "inactive") query = query.in("status", ["inactive", "rejected"]);
-        else if (filterStudentStatus !== "all") query = query.eq("status", filterStudentStatus);
+        const classVariants = filterClass === "all"
+            ? null
+            : classOptions.find(o => o.display === filterClass)?.variants ?? [filterClass];
+        const departmentVariants = filterDepartment === "all"
+            ? null
+            : departmentOptions.find(o => o.display === filterDepartment)?.variants ?? [filterDepartment];
+        // Strip PostgREST or() delimiters/wildcards so search text can't break the clause.
+        const cleanSearch = debouncedSearch.trim().replace(/[%_,()]/g, " ").replace(/\s+/g, " ").trim();
 
-        const cleanSearch = search.trim();
-        if (cleanSearch) query = query.or(`name_bn.ilike.%${cleanSearch}%,student_id.ilike.%${cleanSearch}%`);
-        if (filterBranch !== "all") query = query.eq("branch_id", parseInt(filterBranch));
-        if (filterClass !== "all") query = query.eq("class_name", filterClass);
-        if (filterDepartment !== "all") query = query.eq("department", filterDepartment);
+        const buildQuery = () => {
+            let query = supabase.from("students")
+                .select(`
+                    id, name_bn, student_id, status, roll_no, roll_number, class_name, department, branch_id, academic_year, photo_url,
+                    residential_status, father_name_bn, father_mobile, guardian_name, guardian_mobile, guardian_type,
+                    student_dues!student_id(amount, waiver, fine, paid_amount, status, net_amount, fee_type_id)
+                `)
+                .order("created_at", { ascending: false })
+                .order("id", { ascending: false });
 
-        const { data: wData } = await supabase.from('student_waivers').select('*').eq('is_active', true);
+            if (filterStudentStatus === "inactive") query = query.in("status", ["inactive", "rejected"]);
+            else if (filterStudentStatus !== "all") query = query.eq("status", filterStudentStatus);
+
+            if (cleanSearch) query = query.or(`name_bn.ilike.%${cleanSearch}%,student_id.ilike.%${cleanSearch}%`);
+            if (filterBranch !== "all") query = query.eq("branch_id", parseInt(filterBranch));
+            if (classVariants) query = query.in("class_name", classVariants);
+            if (departmentVariants) query = query.in("department", departmentVariants);
+            return query;
+        };
+
+        const { data: wData, error: waiverError } = await supabase.from('student_waivers').select('*').eq('is_active', true);
+        if (waiverError) console.error("Error fetching waivers:", waiverError);
         const waivers = wData || [];
+        if (seq !== fetchSeqRef.current) return;
         setActiveWaivers(waivers);
 
-        const { data } = await query;
-        if (data) {
-            let processed = data.map((s: any) => {
-                const unpaidDues = (s.student_dues || [])
-                    .filter((d: any) => d.status !== "paid" && d.status !== "waived")
-                    .filter((d: any) => getOutstandingAmount(d, waivers, s.student_id) > 0);
-                const totalDue = unpaidDues.reduce((sum: number, d: any) => sum + getOutstandingAmount(d, waivers, s.student_id), 0);
-                const paidCount = (s.student_dues || []).filter((d: any) => d.status === "paid").length;
-                return { ...s, totalDue, dueCount: unpaidDues.length, paidCount };
-            });
-
-            if (filterPaymentStatus === "due") {
-                processed = processed.filter((s: any) => s.totalDue > 0);
-            } else if (filterPaymentStatus === "paid") {
-                processed = processed.filter((s: any) => s.totalDue === 0 && (s.student_dues && s.student_dues.length > 0));
-            } else if (filterPaymentStatus === "not_assigned") {
-                processed = processed.filter((s: any) => !s.student_dues || s.student_dues.length === 0);
+        // Paginate past PostgREST's 1000-row cap, preserving ordering/filters.
+        const data: any[] = [];
+        const pageSize = 1000;
+        for (let from = 0; ; from += pageSize) {
+            const { data: page, error } = await buildQuery().range(from, from + pageSize - 1);
+            if (seq !== fetchSeqRef.current) return; // stale response; newer fetch owns UI
+            if (error) {
+                console.error("Error fetching students:", error);
+                setStudents([]);
+                setStudentsError("শিক্ষার্থী তালিকা লোড করতে সমস্যা হয়েছে। ফিল্টার বদলে আবার চেষ্টা করুন।");
+                setLoading(false);
+                return;
             }
-
-            setStudents(sortStudentList(processed, sortKey, sortDir));
+            data.push(...(page || []));
+            if (!page || page.length < pageSize) break;
         }
+
+        let processed = data.map((s: any) => {
+            const unpaidDues = (s.student_dues || [])
+                .filter((d: any) => d.status !== "paid" && d.status !== "waived")
+                .filter((d: any) => getOutstandingAmount(d, waivers, s.student_id) > 0);
+            const totalDue = unpaidDues.reduce((sum: number, d: any) => sum + getOutstandingAmount(d, waivers, s.student_id), 0);
+            const paidCount = (s.student_dues || []).filter((d: any) => d.status === "paid").length;
+            return { ...s, totalDue, dueCount: unpaidDues.length, paidCount };
+        });
+
+        if (filterPaymentStatus === "due") {
+            processed = processed.filter((s: any) => s.totalDue > 0);
+        } else if (filterPaymentStatus === "paid") {
+            processed = processed.filter((s: any) => s.totalDue === 0 && (s.student_dues && s.student_dues.length > 0));
+        } else if (filterPaymentStatus === "not_assigned") {
+            processed = processed.filter((s: any) => !s.student_dues || s.student_dues.length === 0);
+        }
+
+        if (seq !== fetchSeqRef.current) return;
+        setStudents(sortStudentList(processed, sortKey, sortDir));
         setLoading(false);
     }
 
@@ -632,7 +712,7 @@ export default function FeeCollection() {
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold text-gray-600">শাখা</label>
-                                    <Select value={filterBranch} onValueChange={setFilterBranch}>
+                                    <Select value={filterBranch} onValueChange={handleBranchChange}>
                                         <SelectTrigger className="h-10"><SelectValue placeholder="শাখা" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="all">সকল শাখা</SelectItem>
@@ -642,11 +722,11 @@ export default function FeeCollection() {
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold text-gray-600">বিভাগ</label>
-                                    <Select value={filterDepartment} onValueChange={setFilterDepartment}>
+                                    <Select value={filterDepartment} onValueChange={handleDepartmentChange}>
                                         <SelectTrigger className="h-10"><SelectValue placeholder="বিভাগ" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="all">সকল বিভাগ</SelectItem>
-                                            {departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                                            {departmentOptions.map(d => <SelectItem key={d.display} value={d.display}>{d.display}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -656,7 +736,7 @@ export default function FeeCollection() {
                                         <SelectTrigger className="h-10"><SelectValue placeholder="শ্রেণি" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="all">সকল শ্রেণি</SelectItem>
-                                            {classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                            {classOptions.map(c => <SelectItem key={c.display} value={c.display}>{c.display}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -685,6 +765,12 @@ export default function FeeCollection() {
                             </div>
                         </CardContent>
                     </Card>
+
+                    {studentsError && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                            {studentsError}
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
                         <Card className="rounded-xl border-l-4 border-l-slate-500 py-0">

@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useReactToPrint } from "react-to-print";
+import TeacherStatusDialog from "@/components/dashboard/teachers/TeacherStatusDialog";
+import { getTeacherStatus, isInactiveTeacher } from "@/lib/teacherStatus";
 import TeacherSalaryReport from "@/components/dashboard/accounts/TeacherSalaryReport";
 import TeacherPaymentSlip from "@/components/dashboard/accounts/TeacherPaymentSlip";
 import Link from "next/link";
@@ -37,6 +39,9 @@ export default function TeacherProfilePage({ params }: { params: Promise<{ id: s
     const [bonusModal, setBonusModal] = useState(false);
     const [bonusForm, setBonusForm] = useState({ type: "bonus", amount: "", method: "cash", note: "" });
     const [submitting, setSubmitting] = useState(false);
+
+    // Status (activate/deactivate) dialog
+    const [statusDialogOpen, setStatusDialogOpen] = useState(false);
 
     // Slip Modal
     const [selectedSlip, setSelectedSlip] = useState<any>(null);
@@ -196,8 +201,16 @@ export default function TeacherProfilePage({ params }: { params: Promise<{ id: s
                         <Button variant="outline" size="icon" className="h-9 w-9 rounded-full"><ArrowLeft className="w-4 h-4" /></Button>
                     </Link>
                     <div>
-                        <h2 className="text-xl font-bold text-gray-800">{teacher.name}</h2>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="text-xl font-bold text-gray-800">{teacher.name}</h2>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${getTeacherStatus(teacher.status).className}`}>
+                                {getTeacherStatus(teacher.status).label}
+                            </span>
+                        </div>
                         <p className="text-xs text-gray-500">{teacher.designation || "পদবী নেই"} | {teacher.branches?.name || "শাখা নেই"}</p>
+                        {isInactiveTeacher(teacher) && teacher.inactive_reason && (
+                            <p className="text-xs text-slate-600 mt-0.5">নিষ্ক্রিয় করার কারণ: {teacher.inactive_reason}</p>
+                        )}
                     </div>
                 </div>
                 <div className="flex gap-2">
@@ -207,6 +220,15 @@ export default function TeacherProfilePage({ params }: { params: Promise<{ id: s
                             {[2024, 2025, 2026, 2027].map(y => <SelectItem key={y} value={String(y)}>{toBengaliNumber(y)}</SelectItem>)}
                         </SelectContent>
                     </Select>
+                    <Button
+                        onClick={() => setStatusDialogOpen(true)}
+                        variant="outline"
+                        className={isInactiveTeacher(teacher)
+                            ? "h-9 border-green-200 text-green-700 bg-green-50 hover:bg-green-100"
+                            : "h-9 border-slate-200 text-slate-600 hover:bg-slate-50"}
+                    >
+                        {isInactiveTeacher(teacher) ? "সক্রিয় করুন" : "নিষ্ক্রিয় করুন"}
+                    </Button>
                     <Button onClick={() => setBonusModal(true)} variant="outline" className="h-9 border-teal-200 text-teal-700 bg-teal-50 hover:bg-teal-100">
                         <PlusCircle className="w-4 h-4 mr-2" /> ভাতা/বোনাস
                     </Button>
@@ -336,6 +358,15 @@ export default function TeacherProfilePage({ params }: { params: Promise<{ id: s
                     bonuses={bonuses}
                 />
             </div>
+
+            {statusDialogOpen && (
+                <TeacherStatusDialog
+                    teacher={teacher}
+                    initialStatus={isInactiveTeacher(teacher) ? "active" : "inactive"}
+                    onClose={() => setStatusDialogOpen(false)}
+                    onUpdated={() => { fetchTeacherAndData(); }}
+                />
+            )}
 
             {/* Bonus Modal */}
             <Dialog open={bonusModal} onOpenChange={setBonusModal}>

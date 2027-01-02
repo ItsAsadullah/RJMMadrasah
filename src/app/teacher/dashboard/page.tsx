@@ -46,9 +46,21 @@ function TeacherDashboardContent() {
     async function checkSession() {
         const { data: { user }, error } = await supabase.auth.getUser();
         if (error || !user) { router.replace("/login"); return; }
-        const { data: profile, error: profileError } = await supabase.from("teachers")
-            .select("id,name,user_id,designation").eq("auth_user_id", user.id).single();
+        // Inactive teachers are signed out. Before the teacher-status
+        // migration runs there is no status column, so fall back to the
+        // query without it rather than breaking the dashboard.
+        let { data: profile, error: profileError } = await supabase.from("teachers")
+            .select("id,name,user_id,designation,status").eq("auth_user_id", user.id).single();
+        if (profileError) {
+            ({ data: profile, error: profileError } = await supabase.from("teachers")
+                .select("id,name,user_id,designation").eq("auth_user_id", user.id).single());
+        }
         if (profileError || !profile) { router.replace("/login"); return; }
+        if ((profile as any).status === "inactive") {
+            await supabase.auth.signOut({ scope: "local" });
+            router.replace("/login");
+            return;
+        }
         setTeacher(profile);
         setLoading(false);
     }

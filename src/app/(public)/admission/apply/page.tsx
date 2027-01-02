@@ -16,6 +16,7 @@ import { differenceInYears, differenceInMonths, differenceInDays } from "date-fn
 import Image from "next/image";
 import Link from "next/link";
 import StudentPrintProfile from "@/components/dashboard/StudentPrintProfile";
+import { getBranchName } from "@/lib/branchUtils";
 
 // --- কনফিগারেশন ---
 const CLOUD_NAME = "dfo1slmdy"; 
@@ -153,7 +154,7 @@ export default function PublicAdmissionPage() {
   const [dbClasses, setDbClasses] = useState<any[]>([]);
 
   const [formData, setFormData] = useState({
-    branch_id: "1", department: "", class_name: "", academic_year: new Date().getFullYear().toString(),
+    branch_id: "", department: "", class_name: "", academic_year: new Date().getFullYear().toString(),
     residential_status: "residential", status: "pending", guardian_type: "", 
     name_bn: "", name_en: "", dob: "", age_info: "", birth_reg_no: "", blood_group: "", photo_url: "", birth_cert_url: "",
     father_alive: "yes", father_name_bn: "", father_name_en: "", father_nid: "", father_occupation: "", father_mobile: "", father_nid_url: "", father_photo_url: "",
@@ -202,7 +203,15 @@ export default function PublicAdmissionPage() {
         const { data: d } = await supabase.from("departments").select("id, name, branch_id");
         const { data: c } = await supabase.from("academic_classes").select("id, name, branch_id, department_id, allow_residential, academic_year");
 
-        if (b) setDbBranches(b);
+        if (b) {
+          setDbBranches(b);
+          // Auto-select first real branch if none chosen (or a stale draft id matches nothing)
+          if (b.length > 0) {
+            setFormData(prev => b.some((br: any) => String(br.id) === String(prev.branch_id))
+              ? prev
+              : { ...prev, branch_id: String(b[0].id), department: "", class_name: "", academic_year: "" });
+          }
+        }
         if (d) setDbDepartments(d);
         if (c) setDbClasses(c);
       } catch (error) {
@@ -397,6 +406,7 @@ export default function PublicAdmissionPage() {
       if (duplicateStudent) return alert("ডুপ্লিকেট শিক্ষার্থী!");
       if (Object.values(errors).some(e => e)) return alert("অনুগ্রহ করে এররগুলো সংশোধন করুন।");
       if (!formData.name_bn || !formData.guardian_mobile || !formData.dob) return alert("আবশ্যকীয় তথ্য দিন।");
+      if (!formData.branch_id) return alert("অনুগ্রহ করে শাখা সিলেক্ট করুন।");
       if (!formData.academic_year) return alert("নির্বাচিত শাখার জন্য কোনো শিক্ষাবর্ষ চালু নেই। আগে শিক্ষাবর্ষ চালু করুন।");
 
       setViewState('preview');
@@ -437,7 +447,7 @@ export default function PublicAdmissionPage() {
         }
 
         setCreatedStudentId(data?.[0]?.id);
-        setFinalStudentData({ ...payload, created_at: new Date().toISOString() });
+        setFinalStudentData({ ...payload, branches: dbBranches.find((b: any) => String(b.id) === String(formData.branch_id)), created_at: new Date().toISOString() });
         localStorage.removeItem(DRAFT_KEY); 
         success = true;
         setViewState('success');
@@ -462,7 +472,7 @@ export default function PublicAdmissionPage() {
         ctx.fillStyle = "#ffffff"; ctx.font = "bold 32px Arial"; ctx.textAlign = "center";
         ctx.fillText("Rahima Jannat Madrasa", 300, 45);
         ctx.font = "18px Arial"; 
-        ctx.fillText(formData.branch_id === "1" ? "Holidhani Branch" : "Chanduali Branch", 300, 75);
+        ctx.fillText(dbBranches.find((b: any) => String(b.id) === String(formData.branch_id))?.name || getBranchName(formData.branch_id), 300, 75);
         ctx.fillStyle = "#000000"; ctx.textAlign = "left"; ctx.font = "bold 22px Arial";
         ctx.fillText(`Name: ${formData.name_en || formData.name_bn}`, 30, 130);
         ctx.fillText(`Class: ${formData.class_name}`, 30, 165);
@@ -507,7 +517,7 @@ export default function PublicAdmissionPage() {
                     <div className="bg-green-700 text-white p-4">
                         <h3 className="text-lg font-bold">Rahima Jannat Madrasa</h3>
                         <div className="flex justify-between text-[10px] opacity-80 mt-1">
-                            <span>{dbBranches.find(b => b.id.toString() === formData.branch_id)?.name}</span>
+                            <span>{dbBranches.find(b => String(b.id) === String(formData.branch_id))?.name || getBranchName(formData.branch_id)}</span>
                             <span>PROVISIONAL ID</span>
                         </div>
                     </div>
@@ -561,7 +571,7 @@ export default function PublicAdmissionPage() {
                   <h3 className="text-lg font-bold text-yellow-800 flex items-center justify-center gap-2"><AlertTriangle className="w-5 h-5"/> আবেদন যাচাই করুন</h3>
                   <p className="text-sm text-yellow-700">নিচে আপনার পূরণকৃত তথ্য দেখানো হচ্ছে। সব ঠিক থাকলে "চূড়ান্ত সাবমিট" করুন।</p>
               </div>
-              <div className="scale-75 origin-top border shadow-2xl mb-8 bg-white"><StudentPrintProfile student={{...formData, created_at: new Date().toISOString()}} /></div>
+              <div className="scale-75 origin-top border shadow-2xl mb-8 bg-white"><StudentPrintProfile student={{...formData, branches: dbBranches.find((b: any) => String(b.id) === String(formData.branch_id)), created_at: new Date().toISOString()}} /></div>
               <div className="fixed bottom-0 left-0 w-full bg-white p-4 border-t shadow-lg flex justify-center gap-4 z-50">
                   <Button variant="outline" onClick={() => setViewState('form')} className="px-8 border-gray-400"><Edit className="w-4 h-4 mr-2"/> এডিট করুন</Button>
                   <Button onClick={handleFinalSubmit} disabled={loading} className="bg-green-600 hover:bg-green-700 text-white px-8 font-bold">{loading ? <Loader2 className="animate-spin mr-2"/> : <><CheckCircle className="w-4 h-4 mr-2"/> চূড়ান্ত সাবমিট করুন</>}</Button>
@@ -603,7 +613,7 @@ export default function PublicAdmissionPage() {
                         <label className="text-sm font-semibold text-slate-700">শাখা <span className="text-red-500">*</span></label>
                         <select name="branch_id" value={formData.branch_id} onChange={(e) => setFormData({...formData, branch_id: e.target.value, department: "", class_name: "", academic_year: ""})} className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all">
                             <option value="">সিলেক্ট করুন</option>
-                            {dbBranches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                            {dbBranches.map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
                         </select>
                     </div>
                     <div className="space-y-1.5">

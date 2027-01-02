@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   AlertCircle,
   CalendarCheck,
+  CalendarRange,
   CheckCircle2,
   GraduationCap,
   Loader2,
@@ -166,19 +167,33 @@ export default function AttendanceDashboard() {
                     )}
                   </div>
 
-                  <Link
-                    href={`/dashboard/academic/branches/${selectedBranch}/${cls.id}/attendance?date=${selectedDate}&type=general`}
-                  >
-                    <Button
-                      className={`h-9 w-full text-sm font-bold ${
-                        isAttendanceTaken
-                          ? "border border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                          : "bg-green-600 text-white hover:bg-green-700"
-                      }`}
+                  <div className="flex gap-2">
+                    <Link
+                      className="flex-1"
+                      href={`/dashboard/academic/branches/${selectedBranch}/${cls.id}/attendance?date=${selectedDate}&type=general`}
                     >
-                      {isAttendanceTaken ? "হাজিরা দেখুন" : "সাধারণ হাজিরা নিন"}
-                    </Button>
-                  </Link>
+                      <Button
+                        className={`h-9 w-full text-sm font-bold ${
+                          isAttendanceTaken
+                            ? "border border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
+                            : "bg-green-600 text-white hover:bg-green-700"
+                        }`}
+                      >
+                        {isAttendanceTaken ? "হাজিরা দেখুন" : "সাধারণ হাজিরা নিন"}
+                      </Button>
+                    </Link>
+                    <Link
+                      href={`/dashboard/academic/branches/${selectedBranch}/${cls.id}/attendance?view=month&month=${selectedDate.slice(0, 7)}`}
+                    >
+                      <Button
+                        variant="outline"
+                        className="h-9 border-green-200 text-sm font-bold text-green-700 hover:bg-green-50"
+                        title="মাসিক হাজিরা শিট / A4 প্রিন্ট"
+                      >
+                        <CalendarRange className="mr-1 h-4 w-4" /> মাসিক শিট
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </div>
             );

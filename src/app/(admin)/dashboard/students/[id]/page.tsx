@@ -24,6 +24,7 @@ import { divisions, districts, upazilas } from "@/data/bangladesh-data";
 import { differenceInYears, differenceInMonths, differenceInDays } from "date-fns";
 import StudentStatusDialog from "@/components/dashboard/students/StudentStatusDialog";
 import { getStudentStatus } from "@/lib/studentStatus";
+import { getBranchName } from "@/lib/branchUtils";
 import {
   isHifzDepartment,
   hasSecondaryEnrollment,
@@ -188,7 +189,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
 
     async function fetchAllData() {
       setLoading(true);
-      const { data: rawStu } = await supabase.from("students").select("*").eq("id", id).single();
+      const { data: rawStu } = await supabase.from("students").select("*, branches(name, address, phone)").eq("id", id).single();
       const [stu] = rawStu ? await attachSecondaryEnrollments(supabase, [rawStu]) : [null];
       if (stu) {
           setStudent(stu);
@@ -292,7 +293,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
 
     useEffect(() => {
       const fetchAcademicData = async () => {
-        const { data: b } = await supabase.from("branches").select("id, name");
+        const { data: b } = await supabase.from("branches").select("id, name, address, phone");
         const { data: d } = await supabase.from("departments").select("id, name, branch_id");
         const { data: c } = await supabase.from("academic_classes").select("id, name, branch_id, department_id, allow_residential, academic_year");
         if (b) setDbBranches(b);
@@ -503,6 +504,10 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
     if (loading) return <div className="flex h-[50vh] items-center justify-center"><Loader2 className="animate-spin w-10 h-10 text-green-600" /></div>;
     if (!student) return <div className="text-center p-10">তথ্য পাওয়া যায়নি</div>;
 
+    // Real branch from join, else derive from fetched branches (live ids are 6/7, not 1/2)
+    const branchObj = student.branches ?? dbBranches.find((b: any) => String(b.id) === String(student.branch_id));
+    const branchName = getBranchName(student.branch_id, branchObj);
+
     return (
       <div className="max-w-6xl mx-auto space-y-6 pb-10">
         {isStatusOpen && <StudentStatusDialog
@@ -557,7 +562,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
                       <p className="text-gray-500 font-medium">{student.name_en || "English Name Not Set"}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                      <Badge label={`শাখা: ${student.branch_id === 1 ? 'হলিধানী' : 'চাঁন্দুয়ালী'}`} color="green" />
+                      <Badge label={`শাখা: ${branchName}`} color="green" />
                       <Badge label={`ক্লাস: ${student.class_name}`} color="blue" />
                       <Badge label={`বিভাগ: ${student.department}`} color="purple" />
                       {hasSecondaryEnrollment(student) && (
@@ -588,7 +593,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
                       <div className="bg-blue-50 p-3 rounded-lg text-blue-600"><GraduationCap className="w-6 h-6"/></div>
-                      <div><p className="text-sm text-gray-500 font-medium">শাখা ও শ্রেণি</p><p className="font-bold text-gray-800 text-sm">{student.branch_id === 1 || student.branch_id === '1' ? 'হলিধানী' : 'চাঁন্দুয়ালী'}, {student.class_name}</p></div>
+                      <div><p className="text-sm text-gray-500 font-medium">শাখা ও শ্রেণি</p><p className="font-bold text-gray-800 text-sm">{branchName}, {student.class_name}</p></div>
                   </div>
                   <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-4">
                       <div className="bg-green-50 p-3 rounded-lg text-green-600"><FileText className="w-6 h-6"/></div>
@@ -643,7 +648,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
           <TabsContent value="academic" className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <InfoCard title="একাডেমিক তথ্য" icon={GraduationCap}>
-                      <InfoRow label="শাখা" value={student.branch_id === 1 || student.branch_id === '1' ? 'হলিধানী বাজার' : 'চাঁন্দুয়ালী বাজার'} />
+                      <InfoRow label="শাখা" value={branchName} />
                       <InfoRow label="বিভাগ" value={student.department} />
                       <InfoRow label="শ্রেণি" value={student.class_name} />
                       <InfoRow label="শিক্ষাবর্ষ" value={student.academic_year} />
@@ -770,11 +775,9 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
                      <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
                         <div className="space-y-1.5">
                           <label className="text-sm font-semibold text-slate-700">শাখা</label>
-                          <select name="branch_id" value={editFormData.branch_id || ""} onChange={(e) => setEditFormData({...editFormData, branch_id: e.target.value, department: "", class_name: "", secondary_department: "", secondary_class_name: "", secondary_roll_number: ""})} className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
-                            <option value="">সিলেক্ট করুন</option>
-                            {dbBranches.length > 0
-                              ? dbBranches.map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)
-                              : <><option value="1">হলিধানী বাজার</option><option value="2">চাঁন্দুয়ালী বাজার</option></>}
+                          <select name="branch_id" value={editFormData.branch_id || ""} disabled={dbBranches.length === 0} onChange={(e) => setEditFormData({...editFormData, branch_id: e.target.value, department: "", class_name: "", secondary_department: "", secondary_class_name: "", secondary_roll_number: ""})} className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-60">
+                            <option value="">{dbBranches.length > 0 ? "সিলেক্ট করুন" : "শাখা লোড হচ্ছে..."}</option>
+                            {dbBranches.map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
                           </select>
                         </div>
                         <div className="space-y-1.5">
@@ -1030,7 +1033,7 @@ export default function StudentDetails({ params }: { params: Promise<{ id: strin
            </DialogContent>
         </Dialog>
 
-        <StudentPrintProfile student={student} />
+        <StudentPrintProfile student={{ ...student, branches: branchObj }} />
 
         {previewModalOpen && (
             <TranscriptPreviewModal 

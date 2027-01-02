@@ -10,10 +10,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'লগইনের তথ্য সঠিক নয়।' }, { status: 400 });
     }
     const service = createServiceClient();
-    const { data: record } = role === 'student'
-      ? await service.from('students').select('id,auth_user_id,status').eq('student_id', identifier.trim()).maybeSingle()
-      : await service.from('teachers').select('id,auth_user_id').eq('user_id', identifier.trim()).maybeSingle();
-    if (!record?.auth_user_id || (role === 'student' && 'status' in record && record.status !== 'active')) {
+    let record: { id: string; auth_user_id: string | null; status?: string | null } | null;
+    if (role === 'student') {
+      ({ data: record } = await service.from('students').select('id,auth_user_id,status').eq('student_id', identifier.trim()).maybeSingle());
+    } else {
+      // Inactive teachers cannot log in. Before the teacher-status
+      // migration runs there is no status column: fall back to the
+      // query without it so teacher login never breaks.
+      const withStatus = await service.from('teachers').select('id,auth_user_id,status').eq('user_id', identifier.trim()).maybeSingle();
+      record = withStatus.error
+        ? (await service.from('teachers').select('id,auth_user_id').eq('user_id', identifier.trim()).maybeSingle()).data
+        : withStatus.data;
+    }
+    if (!record?.auth_user_id
+      || (role === 'student' && 'status' in record && record.status !== 'active')
+      || (role === 'teacher' && record.status === 'inactive')) {
       return NextResponse.json({ error: 'লগইন ব্যর্থ হয়েছে। আইডি ও পাসওয়ার্ড যাচাই করুন।' }, { status: 401 });
     }
     const client = await createClient();

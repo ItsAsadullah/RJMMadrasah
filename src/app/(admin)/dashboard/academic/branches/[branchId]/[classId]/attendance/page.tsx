@@ -2,7 +2,7 @@
 import { dhakaDate } from "@/lib/dhakaDate";
 
 import { use, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import MonthlyAttendanceView from "@/components/dashboard/attendance/MonthlyAttendanceView";
+import { parseMonthParam } from "@/lib/attendanceSheet";
 
 type AttendanceStatus = "present" | "absent" | "late" | "leave";
 
@@ -37,6 +39,7 @@ export default function AttendancePage({
 }) {
   const { branchId, classId } = use(params);
   const searchParams = useSearchParams();
+  const router = useRouter();
 
   const queryDate = searchParams.get("date");
   const type = searchParams.get("type") || "general";
@@ -44,6 +47,25 @@ export default function AttendancePage({
   const isSubjectAttendanceDisabled = type === "subject";
 
   const [date, setDate] = useState(queryDate || dhakaDate());
+
+  // Monthly sheet view: ?view=month&month=YYYY-MM (daily marking is default)
+  const isMonthView = searchParams.get("view") === "month";
+  const monthParam = searchParams.get("month");
+  const [month, setMonth] = useState(
+    parseMonthParam(monthParam) ? (monthParam as string) : dhakaDate().slice(0, 7)
+  );
+  const attendanceBasePath = `/dashboard/academic/branches/${branchId}/${classId}/attendance`;
+
+  useEffect(() => {
+    if (parseMonthParam(monthParam) && monthParam !== month) {
+      setMonth(monthParam as string);
+    }
+  }, [monthParam]);
+
+  const handleMonthChange = (nextMonth: string) => {
+    setMonth(nextMonth);
+    router.replace(`${attendanceBasePath}?view=month&month=${nextMonth}`, { scroll: false });
+  };
   const [students, setStudents] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
   const [remarks, setRemarks] = useState<Record<string, string>>({});
@@ -177,7 +199,7 @@ export default function AttendancePage({
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+    <div className={cn("mx-auto space-y-6 pb-10", isMonthView ? "max-w-[1500px]" : "max-w-5xl")}>
       <div className="flex flex-col items-center gap-4 rounded-xl border bg-white p-6 shadow-sm md:flex-row md:justify-between">
         <div>
           <div className="mb-1 flex items-center gap-2 text-sm text-gray-500">
@@ -193,20 +215,59 @@ export default function AttendancePage({
             )}
             {classInfo?.name} - {isSubjectAttendanceDisabled ? subjectInfo?.name : "সাধারণ"} উপস্থিতি
           </h1>
-          <p className="text-sm text-gray-500">তারিখ: {format(new Date(date), "dd MMMM yyyy")}</p>
+          <p className="text-sm text-gray-500">
+            {isMonthView ? "মাসিক হাজিরা শিট (A4 প্রিন্ট)" : `তারিখ: ${format(new Date(date), "dd MMMM yyyy")}`}
+          </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-lg border bg-gray-50 p-2">
-          <CalendarIcon className="h-5 w-5 text-gray-500" />
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            className="cursor-pointer rounded border bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-green-500"
-          />
+        <div className="flex flex-col items-center gap-3 md:items-end">
+          <div className="inline-flex gap-1 rounded-xl border bg-gray-50 p-1">
+            <Link
+              href={`${attendanceBasePath}?date=${date}&type=general`}
+              className={cn(
+                "rounded-lg px-4 py-2 text-sm font-bold transition-all",
+                !isMonthView ? "bg-green-600 text-white shadow-md" : "text-gray-600 hover:bg-white"
+              )}
+            >
+              দৈনিক হাজিরা
+            </Link>
+            <Link
+              href={`${attendanceBasePath}?view=month&month=${month}`}
+              className={cn(
+                "rounded-lg px-4 py-2 text-sm font-bold transition-all",
+                isMonthView ? "bg-green-600 text-white shadow-md" : "text-gray-600 hover:bg-white"
+              )}
+            >
+              মাসিক শিট
+            </Link>
+          </div>
+          {!isMonthView && (
+            <div className="flex items-center gap-3 rounded-lg border bg-gray-50 p-2">
+              <CalendarIcon className="h-5 w-5 text-gray-500" />
+              <input
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className="cursor-pointer rounded border bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+          )}
         </div>
       </div>
 
+      {isMonthView ? (
+        <MonthlyAttendanceView
+          branchId={branchId}
+          classId={classId}
+          month={month}
+          onMonthChange={handleMonthChange}
+          onSelectDate={(isoDate) => {
+            setDate(isoDate);
+            router.push(`${attendanceBasePath}?date=${isoDate}&type=general`);
+          }}
+        />
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-white p-4 shadow-sm md:col-span-3">
           <div className="flex gap-4 text-sm font-medium">
@@ -353,6 +414,8 @@ export default function AttendancePage({
           </Table>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

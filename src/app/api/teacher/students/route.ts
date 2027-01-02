@@ -10,8 +10,14 @@ export async function GET(request: Request) {
     const classId = new URL(request.url).searchParams.get('class_id');
     if (!classId || !/^[0-9a-f-]{36}$/i.test(classId)) return NextResponse.json({ error: 'Invalid class' }, { status: 400 });
     const service = createServiceClient();
-    const { data: teacher } = await service.from('teachers').select('id').eq('auth_user_id', user.id).single();
-    if (!teacher) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    // Inactive teachers lose portal access. Before the teacher-status
+    // migration runs there is no status column, so fall back to the
+    // query without it.
+    let { data: teacher, error: teacherError } = await service.from('teachers').select('id,status').eq('auth_user_id', user.id).single();
+    if (teacherError) {
+      ({ data: teacher } = await service.from('teachers').select('id').eq('auth_user_id', user.id).single());
+    }
+    if (!teacher || (teacher as { status?: string }).status === 'inactive') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const { data: assigned, error: assignmentError } = await service.from('routines').select('id').eq('teacher_id', teacher.id).eq('class_id', classId).limit(1);
     if (assignmentError || !assigned?.length) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const { data: cls } = await service.from('academic_classes').select('name,branch_id,department,academic_year').eq('id', classId).single();

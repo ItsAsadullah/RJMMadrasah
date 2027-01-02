@@ -16,10 +16,18 @@ export async function getDashboardStats() {
 
   if (studentError) console.error("Error fetching students:", studentError);
 
-  // 2. Total Teachers
-  const { count: totalTeachers, error: teacherError } = await supabase
+  // 2. Total Teachers (active only; before the teacher-status migration
+  // runs there is no status column, so fall back to counting everyone)
+  let { count: totalTeachers, error: teacherError } = await supabase
     .from('teachers')
-    .select('*', { count: 'exact', head: true });
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'active');
+
+  if (teacherError) {
+    ({ count: totalTeachers, error: teacherError } = await supabase
+      .from('teachers')
+      .select('*', { count: 'exact', head: true }));
+  }
 
   if (teacherError) console.error("Error fetching teachers:", teacherError);
 

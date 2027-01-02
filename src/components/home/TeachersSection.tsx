@@ -11,24 +11,33 @@ export default function TeachersSection() {
 
   useEffect(() => {
     async function fetchTeachers() {
-      // Fetch teachers with branch info
-      const { data, error } = await supabase
-        .from("teachers")
-        .select(`
-          name, 
-          designation, 
+      // Fetch teachers with branch info. Inactive teachers are hidden;
+      // before the teacher-status migration runs the status column does
+      // not exist, so fall back to the query without it (all shown).
+      const columns = (withStatus: boolean) => `
+          name,
+          designation,
           subject_specialty,
-          image_url,
+          image_url,${withStatus ? "\n          status," : ""}
           branches (
             name
           )
-        `)
+        `;
+      let { data, error } = await supabase
+        .from("teachers")
+        .select(columns(true))
         .order("created_at", { ascending: true });
+      if (error) {
+        ({ data, error } = await supabase
+          .from("teachers")
+          .select(columns(false))
+          .order("created_at", { ascending: true }));
+      }
 
       if (error) {
         console.error("Error fetching teachers:", error);
       } else {
-        setTeachers(data || []);
+        setTeachers((data || []).filter((t: any) => t.status !== "inactive"));
       }
       setLoading(false);
     };

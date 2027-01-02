@@ -149,8 +149,14 @@ export default function ClassRoutinePage({ params }: { params: Promise<{ branchI
       const { data: sData } = await supabase.from("academic_subjects").select("id, name, code").eq("class_id", classId);
       if(sData) setSubjects(sData);
       
-      const { data: tData } = await supabase.from("teachers").select("id, name");
-      if(tData) setTeachers(tData);
+      // Exclude inactive teachers from the dropdown. Before the
+      // teacher-status migration runs there is no status column, so
+      // fall back to the plain query (everyone listed).
+      let { data: tData, error: tError } = await supabase.from("teachers").select("id, name, status");
+      if (tError) {
+        ({ data: tData } = await supabase.from("teachers").select("id, name"));
+      }
+      if(tData) setTeachers(tData.filter((t: any) => t.status !== "inactive"));
 
       const { data: bData } = await supabase.from("branches").select("name").eq("id", branchId).single();
       if (bData) setBranchName(bData.name);

@@ -1,3 +1,17 @@
+/** Real branch name: joined branches object/array first, then known live/legacy ids. */
+export const getBranchName = (branchId: number | string | undefined | null, branchesObj?: any): string => {
+    if (Array.isArray(branchesObj)) {
+        const match = branchesObj.find((b: any) => String(b?.id) === String(branchId));
+        if (match?.name?.trim()) return match.name.trim();
+    } else if (branchesObj?.name?.trim()) {
+        return branchesObj.name.trim();
+    }
+    const id = String(branchId ?? "");
+    if (id === "1" || id === "6") return "হলিধানী বাজার শাখা";
+    if (id === "2" || id === "7") return "চাঁন্দুয়ালী বাজার শাখা";
+    return "-";
+};
+
 export const getBranchAddress = (branchId: number | string | undefined, branchesObj?: any) => {
     // If exact address from branches relation exists, use it
     if (branchesObj?.address) {

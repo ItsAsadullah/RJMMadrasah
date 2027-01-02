@@ -29,6 +29,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Plus, Edit, Trash2, Loader2, User, Phone, BookOpen, School, Upload } from "lucide-react";
+import TeacherStatusDialog, { type StatusTeacher } from "@/components/dashboard/teachers/TeacherStatusDialog";
+import { getTeacherStatus, isInactiveTeacher, type TeacherStatus } from "@/lib/teacherStatus";
 
 export default function TeacherManagement() {
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -37,6 +39,10 @@ export default function TeacherManagement() {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState("all");
+  // Status filter is client-side: select("*") stays safe before the
+  // teacher-status migration runs (rows then have no status = active).
+  const [statusFilter, setStatusFilter] = useState<"active" | "inactive" | "all">("active");
+  const [statusTeacher, setStatusTeacher] = useState<(StatusTeacher & { target: TeacherStatus }) | null>(null);
 
   // Alert Dialog State
   const [alertOpen, setAlertOpen] = useState(false);
@@ -232,6 +238,46 @@ export default function TeacherManagement() {
       setIsOpen(true);
   };
 
+  const activeCount = teachers.filter((t) => !isInactiveTeacher(t)).length;
+  const inactiveCount = teachers.length - activeCount;
+  const filteredTeachers = teachers.filter((t) =>
+    statusFilter === "all" ? true
+    : statusFilter === "inactive" ? isInactiveTeacher(t)
+    : !isInactiveTeacher(t)
+  );
+  const emptyMessage = statusFilter === "inactive"
+    ? "কোনো নিষ্ক্রিয় শিক্ষক/স্টাফ নেই"
+    : statusFilter === "active"
+      ? "কোনো সক্রিয় শিক্ষক/স্টাফ নেই"
+      : "কোনো তথ্য নেই";
+
+  const statusBadge = (t: any) => {
+    const status = getTeacherStatus(t.status);
+    return (
+      <div>
+        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${status.className}`}>
+          {status.label}
+        </span>
+        {isInactiveTeacher(t) && t.inactive_reason && (
+          <p className="text-[11px] text-gray-500 mt-1">কারণ: {t.inactive_reason}</p>
+        )}
+      </div>
+    );
+  };
+
+  const statusActionButton = (t: any) => (
+    <Button
+      variant="outline"
+      size="sm"
+      className={isInactiveTeacher(t)
+        ? "h-7 text-[11px] border-green-200 text-green-700 hover:bg-green-50"
+        : "h-7 text-[11px] border-slate-200 text-slate-600 hover:bg-slate-50"}
+      onClick={() => setStatusTeacher({ ...t, target: isInactiveTeacher(t) ? "active" : "inactive" })}
+    >
+      {isInactiveTeacher(t) ? "সক্রিয় করুন" : "নিষ্ক্রিয় করুন"}
+    </Button>
+  );
+
   return (
     <div className="p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-3 sm:p-4 rounded-xl border shadow-sm gap-3">
@@ -262,11 +308,29 @@ export default function TeacherManagement() {
         </Tabs>
       </div>
 
+      {/* Status Tabs */}
+      <div className="w-full">
+        <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)} className="w-full">
+          <TabsList className="flex w-full sm:w-auto overflow-x-auto h-auto p-1 bg-gray-100 rounded-lg gap-1 scrollbar-thin">
+            <TabsTrigger value="active" className="shrink-0 text-xs sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              সক্রিয় ({activeCount})
+            </TabsTrigger>
+            <TabsTrigger value="inactive" className="shrink-0 text-xs sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              নিষ্ক্রিয় ({inactiveCount})
+            </TabsTrigger>
+            <TabsTrigger value="all" className="shrink-0 text-xs sm:text-sm data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              সকল ({teachers.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
       <div className="hidden md:block bg-white rounded-xl border shadow-sm overflow-hidden">
         <Table>
             <TableHeader className="bg-gray-50">
                 <TableRow>
                     <TableHead>নাম</TableHead>
+                    <TableHead>অবস্থা</TableHead>
                     <TableHead>পদবী</TableHead>
                     <TableHead>শাখা</TableHead>
                     <TableHead>মোবাইল</TableHead>
@@ -277,13 +341,14 @@ export default function TeacherManagement() {
             </TableHeader>
             <TableBody>
                 {loading ? (
-                    <TableRow><TableCell colSpan={6} className="text-center py-10"><Loader2 className="animate-spin mx-auto text-blue-600"/></TableCell></TableRow>
-                ) : teachers.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="text-center py-10 text-gray-400">কোনো তথ্য নেই</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={8} className="text-center py-10"><Loader2 className="animate-spin mx-auto text-blue-600"/></TableCell></TableRow>
+                ) : filteredTeachers.length === 0 ? (
+                    <TableRow><TableCell colSpan={8} className="text-center py-10 text-gray-400">{emptyMessage}</TableCell></TableRow>
                 ) : (
-                    teachers.map((t) => (
-                        <TableRow key={t.id}>
+                    filteredTeachers.map((t) => (
+                        <TableRow key={t.id} className={isInactiveTeacher(t) ? "opacity-70" : undefined}>
                             <TableCell className="font-bold text-gray-700">{t.name}</TableCell>
+                            <TableCell>{statusBadge(t)}</TableCell>
                             <TableCell>{t.designation}</TableCell>
                             <TableCell>
                               {t.branches ? (
@@ -297,7 +362,8 @@ export default function TeacherManagement() {
                             <TableCell className="font-mono">{t.phone}</TableCell>
                             <TableCell><span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs">{t.subject_specialty}</span></TableCell>
                             <TableCell className="text-right font-bold text-teal-700">{t.salary_amount ? `৳ ${t.salary_amount}` : "-"}</TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-right whitespace-nowrap">
+                                {statusActionButton(t)}
                                 <Button variant="ghost" size="icon" onClick={() => openEdit(t)}><Edit className="w-4 h-4 text-gray-500"/></Button>
                                 <Button variant="ghost" size="icon" onClick={() => handleDelete(t.id)}><Trash2 className="w-4 h-4 text-red-400"/></Button>
                             </TableCell>
@@ -313,15 +379,16 @@ export default function TeacherManagement() {
           <div className="bg-white rounded-xl border shadow-sm p-6 text-center">
             <Loader2 className="animate-spin mx-auto text-blue-600"/>
           </div>
-        ) : teachers.length === 0 ? (
-          <div className="bg-white rounded-xl border shadow-sm p-6 text-center text-gray-400 text-sm">কোনো তথ্য নেই</div>
+        ) : filteredTeachers.length === 0 ? (
+          <div className="bg-white rounded-xl border shadow-sm p-6 text-center text-gray-400 text-sm">{emptyMessage}</div>
         ) : (
-          teachers.map((t) => (
-            <div key={t.id} className="bg-white rounded-xl border shadow-sm p-3 space-y-2">
+          filteredTeachers.map((t) => (
+            <div key={t.id} className={`bg-white rounded-xl border shadow-sm p-3 space-y-2 ${isInactiveTeacher(t) ? "opacity-70" : ""}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="font-bold text-gray-800 text-sm truncate">{t.name || "-"}</h3>
                   <p className="text-xs text-gray-500">{t.designation || "পদবী নেই"}</p>
+                  <div className="mt-1">{statusBadge(t)}</div>
                   <p className="text-[10px] font-bold text-teal-600 mt-1">বেতন: ৳ {t.salary_amount || "0"}</p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -329,6 +396,7 @@ export default function TeacherManagement() {
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDelete(t.id)}><Trash2 className="w-3.5 h-3.5 text-red-400"/></Button>
                 </div>
               </div>
+              <div>{statusActionButton(t)}</div>
 
               <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-gray-600">
                 <p className="col-span-2 flex items-center gap-1">
@@ -422,6 +490,18 @@ export default function TeacherManagement() {
               </form>
           </DialogContent>
       </Dialog>
+
+      {statusTeacher && (
+        <TeacherStatusDialog
+          key={statusTeacher.id}
+          teacher={statusTeacher}
+          initialStatus={statusTeacher.target}
+          onClose={() => setStatusTeacher(null)}
+          onUpdated={(row) => setTeachers((prev) =>
+            prev.map((t) => (t.id === row.id ? { ...t, ...row } : t))
+          )}
+        />
+      )}
 
       <AlertDialog open={alertOpen} onOpenChange={setAlertOpen}>
         <AlertDialogContent>
