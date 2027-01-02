@@ -60,13 +60,21 @@ export default function ExamListPage() {
           status: formData.status, exam_fee: formData.exam_fee === "" ? null : Number(formData.exam_fee)
       };
 
-      let error;
-      if (formData.id) {
-          const { error: err } = await supabase.from("exams").update(payload).eq("id", formData.id);
-          error = err;
-      } else {
-          const { error: err } = await supabase.from("exams").insert([payload]);
-          error = err;
+      const saveExam = async (data: Record<string, unknown>) => {
+          if (formData.id) {
+              const { error: err } = await supabase.from("exams").update(data).eq("id", formData.id);
+              return err;
+          }
+          const { error: err } = await supabase.from("exams").insert([data]);
+          return err;
+      };
+
+      let error = await saveExam(payload);
+      // Live DB may not have the exam_fee column yet (migration not run).
+      // Retry without it so exam creation never blocks on the fee field.
+      if (error && /exam_fee/.test(error.message || "")) {
+          const { exam_fee: _examFee, ...payloadWithoutFee } = payload;
+          error = await saveExam(payloadWithoutFee);
       }
 
       if (error) alert(error.message);
