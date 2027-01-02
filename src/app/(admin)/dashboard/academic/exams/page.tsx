@@ -29,7 +29,7 @@ export default function ExamListPage() {
       branch_id: "",
       start_date: "",
       end_date: "",
-      status: "upcoming", exam_fee: ""
+      status: "upcoming"
     });
 
     async function fetchData() {
@@ -57,7 +57,7 @@ export default function ExamListPage() {
           branch_id: formData.branch_id,
           start_date: formData.start_date || null,
           end_date: formData.end_date || null,
-          status: formData.status, exam_fee: formData.exam_fee === "" ? null : Number(formData.exam_fee)
+          status: formData.status
       };
 
       const saveExam = async (data: Record<string, unknown>) => {
@@ -69,13 +69,7 @@ export default function ExamListPage() {
           return err;
       };
 
-      let error = await saveExam(payload);
-      // Live DB may not have the exam_fee column yet (migration not run).
-      // Retry without it so exam creation never blocks on the fee field.
-      if (error && /exam_fee/.test(error.message || "")) {
-          const { exam_fee: _examFee, ...payloadWithoutFee } = payload;
-          error = await saveExam(payloadWithoutFee);
-      }
+      const error = await saveExam(payload);
 
       if (error) alert(error.message);
       else {
@@ -106,13 +100,13 @@ export default function ExamListPage() {
             branch_id: exam.branch_id,
             start_date: exam.start_date || "",
             end_date: exam.end_date || "",
-            status: exam.status, exam_fee: exam.exam_fee ?? ""
+            status: exam.status
         });
         setIsOpen(true);
     };
 
     const resetForm = () => {
-        setFormData({ id: "", title: "", academic_year: new Date().getFullYear(), branch_id: "", start_date: "", end_date: "", status: "upcoming", exam_fee: "" });
+        setFormData({ id: "", title: "", academic_year: new Date().getFullYear(), branch_id: "", start_date: "", end_date: "", status: "upcoming" });
     };
 
     return (
@@ -194,7 +188,6 @@ export default function ExamListPage() {
                       <div className="space-y-1"><label className="text-xs font-bold text-gray-500">শুরু</label><Input type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} /></div>
                       <div className="space-y-1"><label className="text-xs font-bold text-gray-500">শেষ</label><Input type="date" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} /></div>
                   </div>
-                  <div className="space-y-1"><label className="text-xs font-bold text-gray-500">পরীক্ষার ফি (৳) — ক্লাস অনুযায়ী: শিশু ১২০, প্রথম ১৩০, দ্বিতীয় ১৩০, তৃতীয় ১৪০, হেফজ ১৫০</label><Input type="number" min="0" value={formData.exam_fee} onChange={e=>setFormData({...formData,exam_fee:e.target.value})} placeholder="ফি লিখুন" /></div>
                   <div className="space-y-1">
                       <label className="text-xs font-bold text-gray-500">স্ট্যাটাস</label>
                       <select className="w-full border rounded h-10 px-3 text-sm bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>
